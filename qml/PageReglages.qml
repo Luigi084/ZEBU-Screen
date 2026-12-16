@@ -6,6 +6,8 @@ Item {
     id: v
     readonly property bool p: ui.portrait
     readonly property var entries: [
+        { id: "ReglageMaillage", icon: "grid", title: L.tr("Bed mesh"), detail: cal.meshSummary },
+        { id: "ReglageVibrations", icon: "speedometer", title: L.tr("Input shaper"), detail: cal.shaperSummary },
         { id: "ReglageTheme", icon: "palette-outline", title: L.tr("Theme"), detail: L.tr(app.theme.name) },
         { id: "ReglageWifi", icon: "wifi", title: L.tr("Wi-Fi"), detail: net.summary },
         { id: "ReglageEcran", icon: "brightness-6", title: L.tr("Display"), detail: L.tr("Standby, night, rotation") },

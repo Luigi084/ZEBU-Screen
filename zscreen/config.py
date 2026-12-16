@@ -35,6 +35,9 @@ DEFAULTS = {
         # température de chargement par matière, si le préchauffage est trop froid pour extruder
         "temps": {"PLA": 210, "PETG": 230, "ABS": 245, "ASA": 250, "TPU": 225},
     },
+    "mesh_gcode": "",               # commande de mesure du plateau ; vide : BED_MESH_CALIBRATE
+    # macros affichées dans la page Déplacer quand la machine les possède (2 au plus)
+    "move_macros": ["CHANGEMENT_PEI", "CHANGER_PEI", "CHANGE_PEI", "PEI_CHANGE"],
     "hidden_macros": [],
     "extrude_speed": 5,             # mm/s
     "move_speed": 100,              # mm/s en X/Y

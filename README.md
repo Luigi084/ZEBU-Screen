@@ -15,6 +15,7 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 - Choose your pages, buttons and preheats: [settings](docs/CONFIGURATION.md).
 - Uses your `PREHEAT_…` macros, or your Fluidd or Mainsail temperature presets.
 - Filament loading and unloading, nozzle heated first.
+- Bed mesh in 3D and input shaper, measured and saved from the screen.
 - Wi-Fi set from the screen (NetworkManager), with an on-screen keyboard.
 - Macro `action:prompt` windows.
 
@@ -41,7 +42,7 @@ Automatic, never during a print. If a version fails to start, the previous one c
 
 ## Not there yet
 
-Bed mesh, camera, Z calibration, input shaper, macros with parameters.
+Camera, Z calibration, macros with parameters.
 
 ## Try it on a PC
 

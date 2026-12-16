@@ -34,6 +34,8 @@ Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
 | `quick` | Jusqu'à 6 boutons d'accueil : texte, icône (noms dans `zscreen/icons.py`), G-code, `confirm` pour demander avant |
 | `pages` | Ordre et choix des pages. `{"file": "ma_page.qml", "label": "Ma page", "icon": "grid"}` ajoute la sienne, à placer dans `~/.config/zebu-screen/pages/` |
 | `filament` | Page Filament. `load_macro` et `unload_macro` : vos macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` et noms courants détectés seuls). Sans macro : `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps` : température de chargement par matière, si le préchauffage est trop froid pour extruder |
+| `mesh_gcode` | Commande de mesure du plateau, par exemple une de vos macros. Vide : `BED_MESH_CALIBRATE`, avec `METHOD=scan` pour une sonde Eddy |
+| `move_macros` | Macros ajoutées dans Déplacer si la machine les possède (2 au plus). Par défaut : `CHANGEMENT_PEI` et ses variantes |
 | `hidden_macros` | Macros à masquer, en plus de celles qui commencent par `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | Vitesses des déplacements manuels, en mm/s |
 | `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais. `standby_printing` : `false` pour garder l'écran allumé pendant une impression. Réglable à l'écran |

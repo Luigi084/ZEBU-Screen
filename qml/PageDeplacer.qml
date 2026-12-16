@@ -62,7 +62,19 @@ Item {
                 Btn { width: (parent.width - 8) / 2; height: 66; icon: "tray-arrow-up"; label: L.tr("Retract"); size: 16; enabled: !!v.s.canExtrude; onClicked: pr.extrude(-v.len) }
             }
             Txt { width: parent.width; wrapMode: Text.Wrap; size: 16; color: v.s.canExtrude ? app.theme.muted : app.theme.hot
-                  text: v.s.canExtrude ? "" : L.tr("Nozzle too cold: heat it to move the filament.") }
+                  visible: !v.s.canExtrude; text: L.tr("Nozzle too cold: heat it to move the filament.") }
+            Grid {                          // macros de la machine, par exemple CHANGEMENT_PEI
+                id: own
+                width: parent.width; columns: v.p ? Math.max(1, pr.moveMacros.length) : 1; spacing: 8
+                Repeater {
+                    model: pr.moveMacros
+                    Btn { width: (own.width - 8 * (own.columns - 1)) / own.columns; height: 60; size: 18; icon: "swap-horizontal"; label: modelData.label
+                          enabled: !v.s.busy && v.s.state !== "paused"
+                          onClicked: { var n = modelData.name
+                              if (modelData.ask) ui.confirm(modelData.label, "", L.tr("Run"), function () { pr.gcode(n) })
+                              else pr.gcode(n) } }
+                }
+            }
         }
     }
 }

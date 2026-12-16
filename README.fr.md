@@ -15,6 +15,7 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - Pages, boutons et préchauffages au choix : [réglages](docs/CONFIGURATION.fr.md).
 - Reprend vos macros `PREHEAT_…`, ou vos préréglages de température de Fluidd ou Mainsail.
 - Chargement et déchargement du filament, buse chauffée d'abord.
+- Maillage du plateau en 3D et input shaper, mesurés et enregistrés depuis l'écran.
 - Wi-Fi réglable depuis l'écran (NetworkManager), clavier compris.
 - Fenêtres `action:prompt` des macros.
 
@@ -41,7 +42,7 @@ Automatiques, jamais pendant une impression. Si une version ne démarre pas, la 
 
 ## Pas encore là
 
-Maillage du plateau, caméra, calibration Z, input shaper, macros avec paramètres.
+Caméra, calibration Z, macros avec paramètres.
 
 ## Essayer sur un PC
 

@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 
 from . import APP_NAME, VERSION, i18n
+from .calibration import Calibration
 from .config import HERE, USER_DIR, Config, load_themes
 from .icons import ICONS
 from .printer import Printer
@@ -181,6 +182,9 @@ def main():
     view.setTitle(APP_NAME)
     view.engine().addImportPath(os.path.join(HERE, "qml"))
     ui.languageChanged.connect(upd.changed)
+    cal = Calibration(printer)
+    ui.languageChanged.connect(cal.changed)
+    ui.languageChanged.connect(cal.meshChanged)
     net = Wifi()
     ui.languageChanged.connect(net.changed)
     ctx = view.rootContext()
@@ -188,6 +192,7 @@ def main():
     ctx.setContextProperty("pr", printer)
     ctx.setContextProperty("upd", upd)
     ctx.setContextProperty("net", net)
+    ctx.setContextProperty("cal", cal)
     view.setResizeMode(SIZE_ROOT)
     view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
     if view.status() == VIEW_ERROR:

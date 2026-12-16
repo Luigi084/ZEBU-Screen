@@ -31,6 +31,7 @@ Rectangle {
 
         function go(id) { for (var i = 0; i < app.pages.length; i++) if (app.pages[i].id === id) page = i }
         function confirm(title, text, yes, action, danger) { ask = { title: title, text: text, yes: yes, action: action, danger: !!danger } }
+        function saveConfig() { confirm(L.tr("Save?"), L.tr("Klipper writes the new values to its configuration, then restarts."), L.tr("Save"), function () { cal.save() }) }
         function forgetWifi(s) { confirm(L.tr("Forget %1?", s), L.tr("Its password will be erased from this machine."), L.tr("Forget"), function () { net.forget(s) }, true) }
         function setTemp(h) { keypadFor = h }
         function dirty() { if (idle.wanted) idle.restart(); upd.touched() }

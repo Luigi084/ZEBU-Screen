@@ -71,7 +71,13 @@ seen = {}
 
 
 def filament(pr):
-    seen.update(mats=pr.materials, heat=pr.macrosHeat)
+    seen.update(pei=pr.moveMacros, mats=pr.materials, heat=pr.macrosHeat)
+    pr.gcode("CHANGEMENT_PEI")
+    wait(500)
+    seen["prompt"] = dict(pr.prompt)
+    pr.gcode("RESPOND TYPE=command MSG=action:prompt_end")
+    wait(400)
+    seen["closed"] = not pr.prompt
     pr.gcode("M104 S0")                  # sans effet sur le simulateur
     pr.setTemp("extruder", 240)
     pr.setFan(40)
@@ -84,6 +90,12 @@ def filament(pr):
 got, sent = run(7315, "fluidd", real=True, then=filament)
 check("macros PREHEAT_* : passent avant Fluidd", [p["name"] for p in got] == ["PLA", "PETG", "ABS"])
 check("leurs températures sont lues", (got[2]["extruder"], got[2]["heater_bed"], got[2]["chambre"]) == (100, 98, 45))
+check("CHANGEMENT_PEI : bouton dans Déplacer, sans double confirmation", seen["pei"][0] == {"name": "CHANGEMENT_PEI", "label": "Changement PEI", "ask": False})
+b = seen["prompt"]
+check("sa fenêtre : titre, trois lignes, Annuler et Lancer", b["title"] == "Changement PEI" and b["text"].count("\n") == 2
+      and [(x["label"], x["gcode"], x["style"]) for x in b["footer"]]
+      == [("Annuler", "RESPOND TYPE=command MSG=action:prompt_end", "secondary"), ("Lancer", "_PEI_LANCER BED=98.0 BUSE=100.0", "primary")])
+check("Annuler la ferme", seen["closed"])
 check("le bouton lance la macro, rien d'autre", sent[0] == "PREHEAT_PLA" and "TARGET=100" not in " ".join(sent))
 check("page Filament : températures d'extrusion, pas celles du préchauffage",
       seen["mats"] == [{"name": "PLA", "temp": 210}, {"name": "PETG", "temp": 230}, {"name": "ABS", "temp": 245}])

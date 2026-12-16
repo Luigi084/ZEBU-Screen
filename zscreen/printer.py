@@ -104,6 +104,7 @@ class Printer(QObject):
     promptChanged = Signal()
     thumbChanged = Signal()
     filamentChanged = Signal()
+    gcodeLine = Signal(str)
     presetsChanged = Signal()
     toast = Signal(str, str)         # texte, genre (info | error)
     _thumbReady = Signal(str, str)
@@ -125,7 +126,7 @@ class Printer(QObject):
         self._prompt, self._building = {}, {}
         self._fil, self._fil_restore = {"stage": "idle"}, None
         self._objs, self._step, self._min_extrude = [], 50, 170.0
-        self._gcodes, self._web_presets = {}, []
+        self._gcodes, self._web_presets, self.settings = {}, [], {}
         self._thumb = ""
         self._last_err = ("", 0.0)
         self._thumbReady.connect(self._set_thumb)
@@ -175,7 +176,7 @@ class Printer(QObject):
         self._set_fil("idle")
         self._close_prompt()
         if conn == "offline":
-            self._heaters, self._macros, self._limits = [], [], {}
+            self._heaters, self._macros, self._limits, self.settings = [], [], {}, {}
             self.structure.emit()
         self._compute()
 
@@ -268,6 +269,18 @@ class Printer(QObject):
                 out.append({"name": p["name"], "temp": t})
         return out or [{"name": k, "temp": v} for k, v in temps.items() if v >= self._min_extrude][:3]
 
+    def _move_macros(self):
+        have = {o[12:].upper(): o[12:] for o in self._objs if o.startswith("gcode_macro ")}
+        out = []
+        for n in self.cfg["move_macros"]:
+            n = n.upper()
+            if n in have:
+                label = have[n].replace("_", " ")
+                # une macro qui pose elle-même ses questions à l'écran n'est pas confirmée deux fois
+                out.append({"name": have[n], "label": label[:1].upper() + label[1:].lower().replace(" pei", " PEI"),
+                            "ask": "action:prompt" not in self._gcodes.get(n, "")})
+        return out[:2]
+
     def _fil_heats(self, action):
         """Vrai si la macro règle elle-même la température de la buse."""
         return bool(re.search(r"^\s*(M109|M104|TEMPERATURE_WAIT|SET_HEATER_TEMPERATURE)\b",
@@ -279,8 +292,9 @@ class Printer(QObject):
         objs = res["objects"]
         self._objs = objs
         want = ["webhooks", "print_stats", "virtual_sdcard", "display_status", "gcode_move",
-                "toolhead", "heaters", "fan", "pause_resume", "idle_timeout", "exclude_object"]
+                "toolhead", "heaters", "fan", "pause_resume", "idle_timeout", "exclude_object", "bed_mesh"]
         sub = {o: None for o in want if o in objs}
+        sub["configfile"] = ["save_config_pending"]
         for o in objs:
             if re.match(r"(extruder\d*|heater_bed)$", o) or \
                     o.startswith(("heater_generic ", "temperature_sensor ", "temperature_fan ")):
@@ -311,6 +325,7 @@ class Printer(QObject):
         self.mr.call("printer.objects.query", {"objects": {"configfile": ["settings"]}}, settings)
 
     def _build_structure(self, sub, st):
+        self.settings = st
         ex = st.get("extruder") or {}
         self._step = max(1.0, min(50.0, float(ex.get("max_extrude_only_distance") or 50)))
         self._min_extrude = float(ex.get("min_extrude_temp") or 170)
@@ -380,6 +395,7 @@ class Printer(QObject):
                 self._error(l[2:].strip())
             if re.match(r"(ok|B:|T\d*:)", l):
                 continue
+            self.gcodeLine.emit(l[3:] if l.startswith("// ") else l)
             self._log.append({"t": l[3:] if l.startswith(("// ", "!! ")) else l,
                               "err": l.startswith("!!")})
             self.logChanged.emit()
@@ -558,6 +574,7 @@ class Printer(QObject):
     filament = Property("QVariantMap", lambda self: self._fil, notify=filamentChanged)
     presets = Property("QVariantList", lambda self: self._presets, notify=presetsChanged)
     materials = Property("QVariantList", _materials, notify=presetsChanged)
+    moveMacros = Property("QVariantList", _move_macros, notify=presetsChanged)
     minExtrude = Property(float, lambda self: self._min_extrude, notify=presetsChanged)
     macrosHeat = Property(bool, lambda self: self._fil_heats("load") and self._fil_heats("unload"), notify=presetsChanged)
     prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
@@ -576,6 +593,19 @@ class Printer(QObject):
                 cb(res)
         if not self.mr or not self.mr.call(method, params, after):
             self.toast.emit(tr("Printer not connected: command not sent."), "error")
+
+    def raw(self, obj):
+        return self._raw.get(obj) or {}
+
+    def run_script(self, script, done, restarts=False):
+        """Comme gcode(), en prévenant à la fin ; restarts : la coupure de liaison est normale."""
+        def after(_res, err):
+            if err and not (restarts and re.search(r"disconnect|shutdown|restart|not ready", err, re.I)):
+                self._error(err)
+            done(not err)
+        if not self.mr or not self.mr.call("printer.gcode.script", {"script": script}, after):
+            self.toast.emit(tr("Printer not connected: command not sent."), "error")
+            done(False)
 
     @Slot(str)
     def gcode(self, script):

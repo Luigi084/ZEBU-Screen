@@ -64,11 +64,41 @@ MACROS = {"PRINT_START": "Prépare l'impression", "PRINT_END": "", "CHANGER_PEI"
 
 
 WEB = ""
+BARE = False
 BODY = {}
-REAL = {"PREHEAT_PLA": "\nM140 S55\nM104 S100\nled_on", "PREHEAT_PETG": "\nM140 S70\nM104 S100\nled_on",
+REAL = {"CHANGEMENT_PEI": "\nRESPOND TYPE=command MSG=\"action:prompt_begin Changement de PEI\"",
+        "PREHEAT_PLA": "\nM140 S55\nM104 S100\nled_on", "PREHEAT_PETG": "\nM140 S70\nM104 S100\nled_on",
         "PREHEAT_ABS": "\nM140 S98\nM104 S100\nSET_HEATER_TEMPERATURE HEATER=chambre TARGET=45\nled_on",
         "LOAD_FILAMENT": "\n_LED_CHARGE\nM109 S230\nM83\nG1 E65 F700\nM109 S0\nM106 S255",
         "UNLOAD_FILAMENT": "\n M109 S230\nM83\nG1 E-150 F700\nM109 S0"}
+
+
+def bed(seed, n=7):
+    """Relief plausible : pente, creux central et un peu de bruit."""
+    out = []
+    for r in range(n):
+        y = 2 * r / (n - 1) - 1
+        out.append([round(0.055 * (2 * c / (n - 1) - 1) - 0.03 * y - 0.075 * math.exp(-2.2 * ((2 * c / (n - 1) - 1) ** 2 + y * y))
+                          + 0.05 * (2 * c / (n - 1) - 1) * y + 0.012 * math.sin(seed + 5 * r + 3 * c), 4) for c in range(n)])
+    return out
+
+
+def smooth(m, k=3):
+    """Maillage resserré (interpolation simple), comme mesh_matrix."""
+    n, out = len(m), []
+    for i in range((n - 1) * k + 1):
+        r, fr = min(i // k, n - 2), i / k - min(i // k, n - 2)
+        out.append([])
+        for j in range((n - 1) * k + 1):
+            c, fc = min(j // k, n - 2), j / k - min(j // k, n - 2)
+            out[-1].append(round((m[r][c] * (1 - fc) + m[r][c + 1] * fc) * (1 - fr) + (m[r + 1][c] * (1 - fc) + m[r + 1][c + 1] * fc) * fr, 5))
+    return out
+
+
+SHAPERS = {"x": ("mzv", [("zv", 57.8, 14.8, 0.054, 12300), ("mzv", 52.4, 1.6, 0.079, 8400), ("ei", 66.0, 1.1, 0.093, 7100),
+                         ("2hump_ei", 82.2, 0.0, 0.100, 6600), ("3hump_ei", 98.4, 0.0, 0.112, 5900)]),
+           "y": ("ei", [("zv", 41.0, 21.5, 0.096, 6100), ("mzv", 38.2, 6.4, 0.148, 4400), ("ei", 48.6, 2.3, 0.171, 3900),
+                        ("2hump_ei", 60.4, 0.3, 0.186, 3500), ("3hump_ei", 72.6, 0.0, 0.205, 3200)])}
 
 
 class Sim:
@@ -79,6 +109,7 @@ class Sim:
         self.speed, self.flow, self.fan, self.z, self.homed = 1.0, 1.0, 0.0, 0.0, ""
         self.pos, self.abs = [0.0, 0.0, 0.0], True
         self.hist = []
+        self.profiles, self.mesh, self.pending = {"default": bed(1), "chaud_70": bed(4)}, "default", False
         if a.state == "shutdown":
             self.emergency()
         elif a.state != "standby":
@@ -117,7 +148,13 @@ class Sim:
             "gcode_move": {"speed_factor": self.speed, "extrude_factor": self.flow, "homing_origin": [0, 0, self.z, 0],
                            "gcode_position": self.pos + [0]},
             "toolhead": {"homed_axes": self.homed}, "fan": {"speed": self.fan}, "idle_timeout": {"state": "Ready"},
+            "configfile": {"save_config_pending": self.pending},
+            "bed_mesh": {"profile_name": "", "mesh_min": [0, 0], "mesh_max": [0, 0], "probed_matrix": [[]], "mesh_matrix": [[]],
+                         "profiles": {k: {} for k in self.profiles}},
         }
+        if self.mesh:
+            m = self.profiles[self.mesh]
+            st["bed_mesh"].update(profile_name=self.mesh, mesh_min=[10, 10], mesh_max=[195, 180], probed_matrix=m, mesh_matrix=smooth(m))
         for k, (t, tg, _m) in HEATERS.items():
             st[k] = {"temperature": round(t, 2), "target": tg, "power": 0.4 if tg else 0}
         st["extruder"]["can_extrude"] = HEATERS["extruder"][0] > 170
@@ -185,8 +222,23 @@ class Sim:
                 self.flow = num["S"] / 100
             elif c == "SET_GCODE_OFFSET":
                 self.z += float(kv["Z_ADJUST"])
+            elif c.startswith("BED_MESH") or c == "SHAPER_CALIBRATE":
+                await self.calibrate(c, kv, w)
+            elif c == "ACCELEROMETER_QUERY":
+                await self.say("// accelerometer values (x, y, z): 112.654, 37.211, 9744.903")
+            elif c == "SAVE_CONFIG":
+                self.pending = False
+                await self.rpc("printer.restart", {})
+                raise ValueError("Klippy Disconnected")
             elif c == "SDCARD_RESET_FILE":
                 self.file, self.state, self.prog = "", "standby", 0.0
+            elif c == "CHANGEMENT_PEI":          # textes d'une vraie macro
+                for x in ("begin Changement PEI", "text Recalibration de l'Eddy sur la plaque en place.",
+                          "text Plateau 98 C, buse 100 C, tete au centre. Duree 10 a 20 min.",
+                          "text Verifier : plaque propre et bien a plat, buse sans residu.",
+                          "footer_button Annuler|RESPOND TYPE=command MSG=action:prompt_end|secondary",
+                          "footer_button Lancer|_PEI_LANCER BED=98.0 BUSE=100.0|primary", "show"):
+                    await self.say("// action:prompt_" + x)
             elif c == "CHANGER_PEI":
                 for x in ("begin Changement de plaque PEI", "text Posez la nouvelle plaque, buse propre, puis validez. La sonde sera recalibrée.",
                           "footer_button Annuler|RESPOND type=command msg=action:prompt_end|error",
@@ -205,6 +257,42 @@ class Sim:
             elif c not in ("SAVE_GCODE_STATE", "RESTORE_GCODE_STATE", "M83"):
                 await self.say(f'// Unknown command:"{c}"')
 
+    async def calibrate(self, c, kv, w):
+        if c == "BED_MESH_CLEAR":
+            self.mesh = ""
+        elif c == "BED_MESH_PROFILE":
+            self.mesh = kv["LOAD"].strip('"')
+        elif not all(a in self.homed for a in "xyz"):
+            raise ValueError("Must home axis first")
+        elif c == "BED_MESH_CALIBRATE":
+            await asyncio.sleep(1.2)
+            self.profiles["default"], self.mesh, self.pending = bed(9), "default", True
+            await self.say("// Mesh Bed Leveling Complete")
+        else:
+            for a in (kv["AXIS"].lower() if "AXIS" in kv else "xy"):
+                await self.say(f"// Testing axis {a}")
+                for f in range(5, 135, 4):
+                    await self.say(f"// Testing frequency {f} Hz")
+                    await asyncio.sleep(0.03)
+                await self.say("// Wait for calculations..")
+                await self.say(f"// Calculating the best input shaper parameters for {a} axis")
+                best, rows = SHAPERS[a]
+                for n, f, vib, sm, acc in rows:
+                    await self.say(f"// Fitted shaper '{n}' frequency = {f:.1f} Hz (vibrations = {vib:.1f}%, smoothing ~= {sm:.3f})")
+                    await self.say(f"// To avoid too much smoothing with '{n}', suggested max_accel <= {acc:.0f} mm/sec^2")
+                fb = next(r[1] for r in rows if r[0] == best)
+                await self.say(f"// Recommended shaper_type_{a} = {best}, shaper_freq_{a} = {fb:.1f} Hz")
+                name = f"/tmp/calibration_data_{a}_simulation.csv"
+                with open(name, "w", encoding="utf-8") as out:
+                    out.write("freq,psd_x,psd_y,psd_z,psd_xyz,shapers:," + ",".join(f"{r[0]}({r[1]:.1f})" for r in rows) + "\n")
+                    for i in range(25, 666):
+                        f = i * 0.2
+                        p = 9e3 / (1 + ((f - fb) / 4.5) ** 2) + 2.2e3 / (1 + ((f - fb * 1.7) / 7) ** 2) + 250 * (1 + math.sin(f / 3))
+                        red = [min(1.0, ((f - r[1]) / (14 + 6 * k)) ** 2 + 0.02) for k, r in enumerate(rows)]
+                        out.write(f"{f:.1f},{p * .7:.3e},{p * .2:.3e},{p * .1:.3e},{p:.3e},," + ",".join(f"{x:.3f}" for x in red) + "\n")
+                await self.say(f"// Shaper calibration data written to {name} file")
+            self.pending = True
+
     async def rpc(self, m, p):
         if m == "server.connection.identify":
             return {"connection_id": 1}
@@ -219,6 +307,9 @@ class Sim:
         if m == "printer.objects.query":
             st = {k: {"max_temp": h[2]} for k, h in HEATERS.items()}
             st["extruder"]["max_extrude_only_distance"] = 50.0
+            if not BARE:
+                st.update({"bed_mesh": {"speed": 200}, "resonance_tester": {"min_freq": 5.0, "max_freq": 133.0}, "adxl345": {},
+                           "probe_eddy_current btt_eddy": {}, "input_shaper": {"shaper_type_x": "mzv", "shaper_freq_x": 48.0, "shaper_freq_y": 0.0}})
             st.update({"gcode_macro " + k.lower(): {"description": v or "G-Code macro", "gcode": BODY.get(k, "")} for k, v in MACROS.items()})
             return {"status": {"configfile": {"settings": st}}}
         if m == "printer.objects.subscribe":
@@ -314,11 +405,12 @@ async def main():
     ap.add_argument("--state", default="standby")
     ap.add_argument("--no-filament-macros", action="store_true")
     ap.add_argument("--real-macros", action="store_true", help="macros PREHEAT_* et LOAD_FILAMENT complètes")
+    ap.add_argument("--bare", action="store_true", help="sans maillage ni accéléromètre")
     ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")
     ap.add_argument("--at", type=float, default=0.37)
     a = ap.parse_args()
-    global WEB
-    WEB = a.web
+    global WEB, BARE
+    WEB, BARE = a.web, a.bare
     if a.real_macros:
         MACROS.update({k: "" for k in REAL})
         BODY.update(REAL)
