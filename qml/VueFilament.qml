@@ -69,7 +69,7 @@ Item {
     Column {
         visible: v.working
         anchors.centerIn: parent; width: Math.min(parent.width, 560); spacing: 16
-        Ico { width: parent.width; size: 84; color: v.f.stage === "heat" ? app.theme.hot : app.theme.accent
+        Ico { width: parent.width; size: 84; color: v.f.stage === "heat" ? app.theme.hot : app.theme.accentInk
               name: v.f.stage === "heat" ? "fire" : v.f.action === "load" ? "tray-arrow-down" : "tray-arrow-up" }
         Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; bold: true; size: 26
               text: v.f.stage === "heat" ? L.tr("Nozzle heating to %1°", Math.round(v.f.target || 0))

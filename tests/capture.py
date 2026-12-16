@@ -10,7 +10,21 @@ os.environ.setdefault("QT_QUICK_BACKEND", "software")
 os.environ.setdefault("XDG_CONFIG_HOME", "/tmp/zs-conf")
 from zscreen import app as A                                    # noqa: E402
 from zscreen.updater import Updater                              # noqa: E402
+from zscreen.wifi import Wifi                                    # noqa: E402
+if A.QT == 6:
+    from PyQt6.QtCore import qInstallMessageHandler              # noqa: E402
+else:
+    from PyQt5.QtCore import qInstallMessageHandler              # noqa: E402
 from zscreen.qt import QT, QFontDatabase, QGuiApplication, QQuickView, QTimer, QUrl, SIZE_ROOT  # noqa: E402
+
+
+errors = []
+
+
+def _log(_kind, _ctx, msg):
+    if ".qml" in msg:
+        errors.append(msg)
+    print(msg, file=sys.stderr)
 
 
 def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
@@ -21,6 +35,7 @@ def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
     A.i18n.use(lang)
     cfg.data["night"]["enabled"] = night
     cfg.set = lambda k, v: cfg.data.__setitem__(k, v)
+    qInstallMessageHandler(_log)
     q = QGuiApplication(sys.argv[:1])
     for f in os.listdir(os.path.join(A.HERE, "assets")):
         if f.endswith(".ttf"):
@@ -33,6 +48,8 @@ def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
     v.rootContext().setContextProperty("pr", pr)
     ui.upd = Updater(cfg, pr)
     v.rootContext().setContextProperty("upd", ui.upd)
+    ui.net = Wifi()
+    v.rootContext().setContextProperty("net", ui.net)
     ui.languageChanged.connect(ui.upd.changed)
     v.setResizeMode(SIZE_ROOT)
     v.setSource(QUrl.fromLocalFile(os.path.join(A.HERE, "qml", "Main.qml")))

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installe ZEBU Screen à côté de KlipperScreen, sans rien y changer.
-#   ./install.sh [--name "Nom affiché"] [--theme atelier|carbone|carbone-vert|vert-clair|cobalt|clair]
+#   ./install.sh [--name "Nom affiché"] [--theme orange|orange-clair|atelier|clair|carbone-vert|vert-clair|carbone|rouge-clair|cobalt]
 #   ./install.sh --uninstall
 set -e
 fr=; case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}$(cat /etc/timezone 2>/dev/null)" in fr*|*Europe/Paris) fr=1 ;; esac
@@ -17,7 +17,8 @@ while [ $# -gt 0 ]; do
     --theme) THEME="$2"; shift 2 ;;
     --uninstall)
       [ -x /usr/local/bin/zebu-screen ] && /usr/local/bin/zebu-screen retour || true
-      sudo rm -f /etc/systemd/system/zebu-screen.service /usr/local/bin/zebu-screen
+      sudo rm -f /etc/systemd/system/zebu-screen.service /usr/local/bin/zebu-screen \
+        /etc/polkit-1/rules.d/50-zebu-screen.rules /etc/polkit-1/localauthority/50-local.d/50-zebu-screen.pkla
       sudo systemctl daemon-reload
       m "ZEBU Screen retiré. Vos réglages restent dans $CONF et le programme dans $DIR." "ZEBU Screen removed. Your settings stay in $CONF and the program in $DIR."
       exit 0 ;;
@@ -105,6 +106,21 @@ TTYVTDisallocate=yes
 [Install]
 WantedBy=multi-user.target
 U
+# régler le Wi-Fi depuis l'écran : droit donné à cet utilisateur seulement, pour le réseau seulement
+if [ -d /usr/share/polkit-1 ] || [ -d /etc/polkit-1 ]; then
+  sudo mkdir -p /etc/polkit-1/rules.d
+  sudo tee /etc/polkit-1/rules.d/50-zebu-screen.rules >/dev/null <<P
+polkit.addRule(function (action, subject) {
+  if (subject.user == "$ME" && action.id.indexOf("org.freedesktop.NetworkManager.") == 0) return polkit.Result.YES;
+});
+P
+  if [ -d /etc/polkit-1/localauthority ]; then   # polkit d'avant 0.106 (Ubuntu 22.04, Debian 11)
+    sudo mkdir -p /etc/polkit-1/localauthority/50-local.d
+    printf '[ZEBU Screen Wi-Fi]\nIdentity=unix-user:%s\nAction=org.freedesktop.NetworkManager.*\nResultAny=yes\nResultInactive=yes\nResultActive=yes\n' "$ME" |
+      sudo tee /etc/polkit-1/localauthority/50-local.d/50-zebu-screen.pkla >/dev/null
+  fi
+fi
+
 sudo install -m 755 "$DIR/scripts/zebu-screen" /usr/local/bin/zebu-screen
 sudo systemctl daemon-reload
 # Armbian et Orange Pi gardent les écritures en mémoire jusqu'à 10 min : une coupure viderait les fichiers

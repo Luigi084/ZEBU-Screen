@@ -20,6 +20,8 @@ Rectangle {
         property var keypadFor: null
         property var ask: null
         property bool asleep: false
+        property string settingsPage: ""    // sous-page ouverte dans Réglages
+        property var wifiNet: null          // réseau choisi dans la page Wi-Fi
         property bool filament: false       // page Filament ouverte depuis l'accueil
         width: win.vw / u
         height: win.vh / u
@@ -29,8 +31,9 @@ Rectangle {
 
         function go(id) { for (var i = 0; i < app.pages.length; i++) if (app.pages[i].id === id) page = i }
         function confirm(title, text, yes, action, danger) { ask = { title: title, text: text, yes: yes, action: action, danger: !!danger } }
+        function forgetWifi(s) { confirm(L.tr("Forget %1?", s), L.tr("Its password will be erased from this machine."), L.tr("Forget"), function () { net.forget(s) }, true) }
         function setTemp(h) { keypadFor = h }
-        function dirty() { idle.restart(); upd.touched() }
+        function dirty() { if (idle.wanted) idle.restart(); upd.touched() }
 
         // ---------------------------------------------------------------- fond
         Rectangle { anchors.fill: parent; color: app.theme.bg }
@@ -105,7 +108,7 @@ Rectangle {
                         vertical: true; icon: modelData.icon; label: L.tr(modelData.label)
                         size: 13; iconSize: 25
                         on: ui.page === index
-                        onClicked: { if (pr.filament.stage !== "move") { pr.cancelFilament(); ui.filament = false } ui.page = index }
+                        onClicked: { if (pr.filament.stage !== "move") { pr.cancelFilament(); ui.filament = false } ui.settingsPage = ""; ui.page = index }
                     }
                 }
             }
@@ -131,7 +134,7 @@ Rectangle {
             id: veil
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, 0.66)
-            visible: app.askLanguage || ui.keypadFor !== null || ui.ask !== null || pr.prompt.title !== undefined
+            visible: app.askLanguage || ui.wifiNet !== null || ui.keypadFor !== null || ui.ask !== null || pr.prompt.title !== undefined
             MouseArea { anchors.fill: parent }
             Btn {                           // l'arrêt d'urgence reste accessible sous une fenêtre ouverte
                 x: ui.width - width - 10; y: (bar.height - height) / 2
@@ -143,6 +146,9 @@ Rectangle {
                      x: ui.portrait ? (parent.width - width) / 2 : Math.min((parent.width - width) / 2, parent.width - estop.width - width - 20)
                      active: ui.keypadFor !== null
                      sourceComponent: Component { Keypad { h: ui.keypadFor; portrait: ui.portrait; onClose: ui.keypadFor = null } } }
+            Loader { x: (parent.width - width) / 2; y: ui.portrait ? (parent.height - height) / 2 : parent.height - height - 4
+                     active: ui.wifiNet !== null
+                     sourceComponent: Component { WifiFenetre { n: ui.wifiNet; onClose: ui.wifiNet = null } } }
             Panel {                         // premier lancement : choix de la langue
                 visible: app.askLanguage
                 anchors.centerIn: parent
@@ -150,7 +156,7 @@ Rectangle {
                 Column {
                     id: lc
                     x: 20; y: 20; width: parent.width - 40; spacing: 16
-                    Ico { width: parent.width; name: "translate"; size: 46; color: app.theme.accent }
+                    Ico { width: parent.width; name: "translate"; size: 46; color: app.theme.accentInk }
                     Grid {
                         id: lg
                         width: parent.width; columns: 2; spacing: 10
@@ -197,10 +203,19 @@ Rectangle {
             MouseArea { anchors.fill: parent; onClicked: toast.opacity = 0 }
         }
         Connections { target: pr; function onToast(t, k) { toast.show(t, k) } }
+        Connections { target: net; function onToast(t, k) { toast.show(t, k) } }
 
         // ---------------------------------------------------------------- nuit et veille
         Rectangle { anchors.fill: parent; color: "black"; visible: app.night; opacity: 1 - app.nightLevel }
-        Timer { id: idle; interval: app.standbyMin * 60000; running: app.standbyMin > 0; onTriggered: ui.asleep = true }
+        Timer {
+            id: idle
+            readonly property bool wanted: app.standbyMin > 0 && (app.standbyPrinting || !ui.s.active)
+            interval: Math.max(0.01, app.standbyMin) * 60000
+            onWantedChanged: if (wanted) restart(); else { stop(); ui.asleep = false }
+            onIntervalChanged: if (wanted) restart()
+            Component.onCompleted: if (wanted) restart()
+            onTriggered: ui.asleep = true
+        }
         MouseArea {                         // observe chaque appui sans le prendre
             anchors.fill: parent
             propagateComposedEvents: true

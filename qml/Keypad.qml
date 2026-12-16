@@ -17,7 +17,7 @@ Panel {
         x: 18; y: 16; spacing: 8
         width: k.portrait ? parent.width - 36 : 236
         Txt { text: k.h.label; bold: true; size: 22 }
-        Num { text: k.typed === "" ? "—" : k.typed + "°"; size: 60; color: k.tooHot ? app.theme.err : app.theme.accent }
+        Num { text: k.typed === "" ? "—" : k.typed + "°"; size: 60; color: k.tooHot ? app.theme.err : app.theme.accentInk }
         Txt { width: parent.width; size: 15; color: k.tooHot ? app.theme.err : app.theme.muted
               text: k.h.max > 0 ? L.tr("Maximum %1°", k.h.max) : "" }
         Grid {

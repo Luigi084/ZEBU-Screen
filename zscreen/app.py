@@ -10,6 +10,7 @@ from .config import HERE, USER_DIR, Config, load_themes
 from .icons import ICONS
 from .printer import Printer
 from .updater import Updater
+from .wifi import Wifi
 from .qt import (BLANK_CURSOR, QT, SIZE_ROOT, VIEW_ERROR, QFontDatabase, QGuiApplication, QObject,
                  QQuickView, QTimer, QUrl, Property, Signal, Slot)
 
@@ -83,7 +84,7 @@ class App(QObject):
         return QUrl.fromLocalFile(p).toString() if p and os.path.isfile(p) else ""
 
     theme = Property("QVariantMap", lambda self: self._themes[self.cfg.data["theme"]], notify=themeChanged)
-    themes = Property("QVariantList", lambda self: list(self._themes.values()), constant=True)
+    themes = Property("QVariantList", lambda self: sorted(self._themes.values(), key=lambda t: (t["order"], t["name"])), constant=True)
     icons = Property("QVariantMap", lambda self: ICONS, constant=True)
     pages = Property("QVariantList", _pages, constant=True)
     quick = Property("QVariantList", lambda self: self.cfg.data["quick"], constant=True)
@@ -100,7 +101,8 @@ class App(QObject):
     askLanguage = Property(bool, lambda self: not self.cfg.data["language"], notify=languageChanged)
     nightLevel = Property(float, lambda self: float(self.cfg.data["night"]["level"]), constant=True)
     night = Property(bool, _night, notify=tick)
-    standbyMin = Property(float, lambda self: float(self.cfg.data["standby_min"]), constant=True)
+    standbyMin = Property(float, lambda self: float(self.cfg.data["standby_min"]), notify=changed)
+    standbyPrinting = Property(bool, lambda self: bool(self.cfg.data["standby_printing"]), notify=changed)
     clock = Property(str, lambda self: self._now.strftime("%H:%M"), notify=tick)
     version = Property(str, lambda self: f"{APP_NAME} {VERSION}", constant=True)
     configPath = Property(str, lambda self: self.cfg.path, constant=True)
@@ -120,6 +122,16 @@ class App(QObject):
     @Slot(int)
     def setRotation(self, r):
         self.cfg.set("rotation", r % 360)
+        self.changed.emit()
+
+    @Slot(float)
+    def setStandby(self, minutes_):
+        self.cfg.set("standby_min", int(minutes_) if minutes_ == int(minutes_) else minutes_)
+        self.changed.emit()
+
+    @Slot(bool)
+    def setStandbyPrinting(self, on):
+        self.cfg.set("standby_printing", on)
         self.changed.emit()
 
     @Slot(bool)
@@ -169,10 +181,13 @@ def main():
     view.setTitle(APP_NAME)
     view.engine().addImportPath(os.path.join(HERE, "qml"))
     ui.languageChanged.connect(upd.changed)
+    net = Wifi()
+    ui.languageChanged.connect(net.changed)
     ctx = view.rootContext()
     ctx.setContextProperty("app", ui)
     ctx.setContextProperty("pr", printer)
     ctx.setContextProperty("upd", upd)
+    ctx.setContextProperty("net", net)
     view.setResizeMode(SIZE_ROOT)
     view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
     if view.status() == VIEW_ERROR:

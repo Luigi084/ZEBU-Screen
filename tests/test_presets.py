@@ -83,7 +83,7 @@ def filament(pr):
 
 got, sent = run(7315, "fluidd", real=True, then=filament)
 check("macros PREHEAT_* : passent avant Fluidd", [p["name"] for p in got] == ["PLA", "PETG", "ABS"])
-check("leurs températures sont lues", (got[2]["extruder"], got[2]["heater_bed"]) == (100, 98))
+check("leurs températures sont lues", (got[2]["extruder"], got[2]["heater_bed"], got[2]["chambre"]) == (100, 98, 45))
 check("le bouton lance la macro, rien d'autre", sent[0] == "PREHEAT_PLA" and "TARGET=100" not in " ".join(sent))
 check("page Filament : températures d'extrusion, pas celles du préchauffage",
       seen["mats"] == [{"name": "PLA", "temp": 210}, {"name": "PETG", "temp": 230}, {"name": "ABS", "temp": 245}])

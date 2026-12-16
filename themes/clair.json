@@ -1,14 +1,15 @@
 {
-  "name": "Light",
-  "bg": "#dfe5e8",
-  "surface": "#f7f9fa",
+  "name": "Light blue",
+  "order": 4,
+  "bg": "#dde6ec",
+  "surface": "#f5f9fb",
   "raised": "#ffffff",
   "text": "#14212a",
-  "accent": "#0f62ab",
+  "accent": "#4fb3e8",
   "hot": "#b34404",
-  "ok": "#1f7032",
+  "ok": "#2f7a18",
   "warn": "#7d5600",
   "err": "#b3231d",
-  "radius": 8,
+  "radius": 10,
   "relief": 4
 }

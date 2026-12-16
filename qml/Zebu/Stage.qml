@@ -58,7 +58,7 @@ Item {
         width: parent.width
         y: part.y + part.height * (1 - st.f)
         Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-        Rectangle { width: parent.width - tag.width; height: 2; y: -1; color: app.theme.accent }
+        Rectangle { width: parent.width - tag.width; height: 2; y: -1; color: app.theme.accentInk }
         Rectangle {
             id: tag
             anchors.right: parent.right

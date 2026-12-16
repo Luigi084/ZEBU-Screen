@@ -11,10 +11,11 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 - Real raised buttons that press down.
 - Landscape, portrait, built-in rotation, from 480x320 to 1920x480.
 - Six languages: English, French, German, Spanish, Italian, Portuguese.
-- A theme is a four-line file: [make a theme](docs/THEMES.md).
+- Nine themes, light and dark. A theme is a four-line file: [make a theme](docs/THEMES.md).
 - Choose your pages, buttons and preheats: [settings](docs/CONFIGURATION.md).
 - Uses your `PREHEAT_…` macros, or your Fluidd or Mainsail temperature presets.
 - Filament loading and unloading, nozzle heated first.
+- Wi-Fi set from the screen (NetworkManager), with an on-screen keyboard.
 - Macro `action:prompt` windows.
 
 ## Install
@@ -40,7 +41,7 @@ Automatic, never during a print. If a version fails to start, the previous one c
 
 ## Not there yet
 
-Bed mesh, camera, Z calibration, input shaper, Wi-Fi, macros with parameters.
+Bed mesh, camera, Z calibration, input shaper, macros with parameters.
 
 ## Try it on a PC
 

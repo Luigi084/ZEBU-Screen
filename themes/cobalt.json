@@ -8,5 +8,6 @@
   "warn": "#ffd166",
   "err": "#ff7b7b",
   "radius": 16,
-  "relief": 4
+  "relief": 4,
+  "order": 9
 }

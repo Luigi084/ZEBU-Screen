@@ -41,6 +41,7 @@ Un thème est **un seul fichier JSON**. Quatre lignes suffisent, tout le reste e
 | `relief` | Épaisseur des boutons, 0 (plat) à 6 | 4 |
 | `background` | `plain` (uni) ou `carbon` (fibre) | `plain` |
 | `background_image` | Image de fond, chemin relatif au fichier | aucune |
+| `order` | Place dans la liste des thèmes | à la fin |
 | `font`, `font_display` | Polices des textes et des chiffres | Barlow, Barlow Condensed |
 
 Toutes les couleurs s'écrivent `#rrggbb`.
@@ -51,7 +52,7 @@ Le vérificateur les contrôle. Une **erreur** écarte le thème, une **attentio
 
 - `text` sur `bg` : contraste d'au moins 7, pour rester lisible à un mètre.
 - `text` sur les boutons, `muted` sur le fond, texte sur `accent` : au moins 4,5.
-- `accent`, `hot`, `ok`, `warn`, `err` sur `bg` : au moins 3.
+- `hot`, `ok`, `warn`, `err` sur `bg` : au moins 3. `accent` peut être vif même sur fond clair : ses textes sont assombris tout seuls.
 - `hot` et `accent` doivent se distinguer : la chauffe ne doit pas ressembler à un bouton.
 - Avec une image de fond, la choisir sombre et peu contrastée (ou claire pour un thème clair).
 - Le bouton Urgence reste rouge dans tous les thèmes ; seule sa nuance suit `err`.

@@ -1,5 +1,6 @@
 {
-  "name": "Red carbon",
+  "name": "Dark red",
+  "order": 7,
   "bg": "#101012",
   "text": "#f5f3f2",
   "accent": "#e0252d",

@@ -26,7 +26,7 @@ Only write what you want to change, then run `zebu-screen restart`.
 | `filament` | Filament page. `load_macro`, `unload_macro`: your macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` and common names are found automatically). Without macros: `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps`: loading temperature per material, when the preheat is too cold to extrude |
 | `hidden_macros` | macros to hide, besides those starting with `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | manual speeds, mm/s |
-| `standby_min` | minutes before the clock screen, 0 for never |
+| `standby_min` | minutes before the clock screen, 0 for never. `standby_printing`: `false` keeps the screen on during a print. Also set on screen |
 | `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
 
 ## Translating

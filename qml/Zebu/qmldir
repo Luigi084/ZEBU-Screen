@@ -10,3 +10,5 @@ HeaterRow 1.0 HeaterRow.qml
 Stepper 1.0 Stepper.qml
 Choice 1.0 Choice.qml
 singleton L 1.0 L.qml
+Tile 1.0 Tile.qml
+Keyboard 1.0 Keyboard.qml

@@ -54,4 +54,13 @@ ICONS = {
     "file-outline": "\U000f0224",
     "refresh": "\U000f0450",
     "translate": "\U000f05ca",
+    "wifi": "\U000f05a9",
+    "wifi-strength-1": "\U000f091f",
+    "wifi-strength-2": "\U000f0922",
+    "wifi-strength-3": "\U000f0925",
+    "wifi-strength-4": "\U000f0928",
+    "lock": "\U000f033e",
+    "eye": "\U000f0208",
+    "eye-off": "\U000f0209",
+    "arrow-up-bold": "\U000f0737",
 }

@@ -12,7 +12,7 @@ import urllib.request
 import websocket
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capture import A, build                                     # noqa: E402
+from capture import A, build, errors                                     # noqa: E402
 if A.QT == 6:
     from PyQt6.QtCore import QPoint, QPointF, Qt
     from PyQt6.QtTest import QTest
@@ -167,6 +167,19 @@ try:
     pr.start("Vase_torsade_PETG_0.2.gcode")
     tap(v, "Accueil", wait=1800)
     check("impression lancée, aperçu chargé", st()["state"] == "printing" and pr.thumb != "")
+    root = v.rootObject().childItems()[0]
+    ui.setStandbyPrinting(False)
+    ui.setStandby(0.02)                  # 1,2 s
+    QTest.qWait(1800)
+    check("veille : l'écran reste allumé pendant l'impression", root.property("asleep") is False)
+    ui.setStandbyPrinting(True)
+    QTest.qWait(1800)
+    check("veille permise pendant l'impression", root.property("asleep") is True)
+    ui.setStandby(0)
+    QTest.qWait(200)
+    QTest.mouseClick(v, LEFT, NOMOD, QPoint(v.width() // 2, v.height() // 2))
+    QTest.qWait(1500)
+    check("veille sur jamais : elle ne revient pas, même après un appui", root.property("asleep") is False)
     tap(v, "Ajuster")
     plus = [c for c in walk(v.rootObject()) if c.property("label") == "+" and c.property("face") is not None]
     QTest.mouseClick(v, LEFT, NOMOD, at(plus[0]))
@@ -194,13 +207,30 @@ try:
     tap(v, "Redémarrer le firmware", wait=5000)
     check("redémarrage du firmware", st()["state"] == "standby")
 
+    for page in ("Thème", "Wi-Fi", "Écran", "Mises à jour", "Système"):
+        tap(v, "Réglages")
+        QTest.mouseClick(v, LEFT, NOMOD, at([c for c in walk(v.rootObject()) if c.property("title") == page][0]))
+        QTest.qWait(500)
+        shot(v, f"reglage_{page}_{rot}")
+        if page == "Écran":
+            tap(v, "30 min")
+            tap(v, "Rester allumé")
+            check("veille réglée à l'écran", ui.cfg.data["standby_min"] == 30 and ui.cfg.data["standby_printing"] is False)
+            shot(v, f"veille_{rot}")
+        if page == "Thème":
+            QTest.mouseClick(v, LEFT, NOMOD, at([c for c in walk(v.rootObject()) if c.property("text") == "Vert clair"][0]))
+            QTest.qWait(300)
+            check("thème choisi dans la liste", ui.theme["id"] == "vert-clair")
     tap(v, "Réglages")
     ui.setTheme("clair")
     QTest.qWait(300)
     shot(v, f"clair_{rot}")
+    QTest.mouseClick(v, LEFT, NOMOD, at([c for c in walk(v.rootObject()) if c.property("title") == "Langue"][0]))
+    QTest.qWait(400)
     tap(v, "Deutsch")
     check("langue changée à chaud", bool(find(v, "Optionen")))
     check("thème changé à chaud", ui.theme["id"] == "clair")
+    check("aucune erreur dans les pages", not errors)
     sim.kill()
     sim.wait()
     QTest.qWait(900)

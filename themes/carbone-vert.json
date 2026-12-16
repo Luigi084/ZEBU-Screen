@@ -1,10 +1,11 @@
 {
-  "name": "Green carbon",
+  "name": "Dark green",
+  "order": 5,
   "bg": "#0d100e",
   "text": "#f1f5ef",
   "accent": "#63b92e",
-  "hot": "#ff9a3d",
   "ok": "#63b92e",
+  "hot": "#ff9a3d",
   "warn": "#f5c242",
   "err": "#f25a4b",
   "radius": 6,

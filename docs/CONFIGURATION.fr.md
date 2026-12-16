@@ -36,7 +36,7 @@ Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
 | `filament` | Page Filament. `load_macro` et `unload_macro` : vos macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` et noms courants détectés seuls). Sans macro : `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps` : température de chargement par matière, si le préchauffage est trop froid pour extruder |
 | `hidden_macros` | Macros à masquer, en plus de celles qui commencent par `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | Vitesses des déplacements manuels, en mm/s |
-| `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais |
+| `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais. `standby_printing` : `false` pour garder l'écran allumé pendant une impression. Réglable à l'écran |
 | `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
 
 ## Page personnelle

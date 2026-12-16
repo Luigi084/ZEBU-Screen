@@ -11,10 +11,11 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - De vrais boutons en relief, qui s'enfoncent.
 - Paysage, portrait, rotation intégrée, du 480x320 au 1920x480.
 - Six langues : français, anglais, allemand, espagnol, italien, portugais.
-- Un thème = un fichier de quatre lignes : [créer un thème](docs/THEMES.fr.md).
+- Neuf thèmes, clairs et sombres. Un thème = un fichier de quatre lignes : [créer un thème](docs/THEMES.fr.md).
 - Pages, boutons et préchauffages au choix : [réglages](docs/CONFIGURATION.fr.md).
 - Reprend vos macros `PREHEAT_…`, ou vos préréglages de température de Fluidd ou Mainsail.
 - Chargement et déchargement du filament, buse chauffée d'abord.
+- Wi-Fi réglable depuis l'écran (NetworkManager), clavier compris.
 - Fenêtres `action:prompt` des macros.
 
 ## Installer
@@ -40,7 +41,7 @@ Automatiques, jamais pendant une impression. Si une version ne démarre pas, la 
 
 ## Pas encore là
 
-Maillage du plateau, caméra, calibration Z, input shaper, Wi-Fi, macros avec paramètres.
+Maillage du plateau, caméra, calibration Z, input shaper, macros avec paramètres.
 
 ## Essayer sur un PC
 

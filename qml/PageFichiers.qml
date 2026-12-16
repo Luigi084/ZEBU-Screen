@@ -48,7 +48,7 @@ Item {
                     anchors.left: pic.right; anchors.leftMargin: 14; anchors.right: parent.right; anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter; spacing: 3
                     Txt { width: parent.width; text: (f.dir || f.name).replace(/([_.-])/g, "$1\u200b"); bold: true; size: 21; wrapMode: Text.Wrap; maximumLineCount: 3 }
-                    Num { visible: !f.dir && !!f.time; text: f.time || ""; size: 27; color: app.theme.accent }
+                    Num { visible: !f.dir && !!f.time; text: f.time || ""; size: 27; color: app.theme.accentInk }
                     Txt { width: parent.width; visible: !f.dir; size: 17; color: app.theme.muted
                           text: [f.weight, f.filament].filter(function (x) { return !!x }).join(", ") || f.date || "" }
                 }

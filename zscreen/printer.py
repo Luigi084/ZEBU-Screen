@@ -248,6 +248,10 @@ class Printer(QObject):
                 t = re.search(rf"^\s*{codes}\s+S(\d+(?:\.\d+)?)\b", self._gcodes.get(m.group(1).upper(), ""), re.M | re.I)
                 if t and float(t.group(1)) > 0:
                     p[heater] = float(t.group(1))
+            for name, t in re.findall(r"^\s*SET_HEATER_TEMPERATURE\s+HEATER=\"?([\w-]+)\"?\s+TARGET=(\d+(?:\.\d+)?)\b",
+                                      self._gcodes.get(m.group(1).upper(), ""), re.M | re.I):
+                if float(t) > 0:
+                    p[name] = float(t)
             out.append(p)
         return out
 

@@ -25,6 +25,7 @@ A theme is **one JSON file**. Four lines are enough; everything else is derived.
 | `relief` | button depth, 0 (flat) to 6 | 4 |
 | `background` | `plain` or `carbon` | `plain` |
 | `background_image` | picture, path relative to the file | none |
+| `order` | place in the theme list | last |
 | `font`, `font_display` | text and number fonts | Barlow, Barlow Condensed |
 
 Colours are written `#rrggbb`. The checker wants a contrast of 7 for `text` on `bg`, 4.5 for text on

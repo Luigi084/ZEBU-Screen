@@ -11,7 +11,7 @@ REQUIRED = ("name", "bg", "text", "accent")
 COLORS = ("bg", "surface", "raised", "line", "text", "muted", "accent", "onAccent",
           "hot", "ok", "warn", "err")
 DEFAULTS = {"hot": "#ff8b3d", "ok": "#6fcf7c", "warn": "#f2b63c", "err": "#f2574d",
-            "radius": 10, "relief": 4, "background": "plain", "background_image": "",
+            "radius": 10, "relief": 4, "order": 100, "background": "plain", "background_image": "",
             "font": "Barlow", "font_display": "Barlow Condensed"}
 RANGES = {"radius": (0, 26), "relief": (0, 6)}
 
@@ -71,6 +71,12 @@ def read_theme(path):
     t["errEdge"] = mix(t["danger"], "#000000", 0.45)
     t["onErr"] = "#ffffff"
     t["dark"] = luminance(bg) < 0.2
+    # accentuation lisible en texte ou en trait fin : assombrie (ou éclaircie) si le fond l'exige
+    ink, k = t["accent"], 0.0
+    while contrast(ink, t["bg"]) < 4.5 and k < 0.9:
+        k += 0.04
+        ink = mix(t["accent"], "#ffffff" if t["dark"] else "#000000", k)
+    t["accentInk"] = ink
     t["series"] = [t["hot"]] + (["#4aa8e8", "#b48cf2", "#3fc1a5", "#d9c24a", "#9aa5aa"] if t["dark"] else
                                 ["#1769aa", "#7b45b8", "#0d7f6a", "#7d6a00", "#5a666d"])
     img = t["background_image"]
@@ -84,7 +90,7 @@ def read_theme(path):
 
     for a, b, mini in (("text", "bg", 7), ("text", "raised", 4.5), ("muted", "bg", 4.5),
                        ("muted", "surface", 4.5), ("onAccent", "accent", 4.5),
-                       ("accent", "bg", 3), ("hot", "bg", 3), ("ok", "bg", 3), ("warn", "bg", 3),
+                       ("accent", "bg", 1.6), ("hot", "bg", 3), ("ok", "bg", 3), ("warn", "bg", 3),
                        ("err", "bg", 3)):
         c = contrast(t[a], t[b])
         if c < mini:
