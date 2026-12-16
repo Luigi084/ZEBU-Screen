@@ -1,14 +1,3 @@
 {
- "_name": "English",
- "Camera": "Camera",
- "None found": "None found",
- "No camera found": "No camera found",
- "Waiting for the image…": "Waiting for the image…",
- "The camera does not answer.": "The camera does not answer.",
- "This camera only sends a video format that cannot be shown here. Give it a snapshot address in Fluidd or Mainsail.": "This camera only sends a video format that cannot be shown here. Give it a snapshot address in Fluidd or Mainsail.",
- "Add your camera in Fluidd or Mainsail: it appears here by itself.": "Add your camera in Fluidd or Mainsail: it appears here by itself.",
- "Search again": "Search again",
- "Camera shown": "Camera shown",
- "3D part": "3D part",
- "Images per second": "Images per second"
+ "_name": "English"
 }

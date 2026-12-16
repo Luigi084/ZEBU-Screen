@@ -187,7 +187,6 @@
  "Measure": "Medir",
  "Save": "Guardar",
  "Save?": "Guardar?",
- "Klipper writes the new values to its configuration, then restarts.": "O Klipper escreve os novos valores na configuração e reinicia.",
  "The head is shaking: keep your hands away.": "A cabeça está a vibrar: mantenha as mãos afastadas.",
  "Computing the best filter…": "A calcular o melhor filtro…",
  "Start a measurement to see the vibrations of axis %1 and the best filter.": "Inicie uma medição para ver as vibrações do eixo %1 e o melhor filtro.",
@@ -212,5 +211,7 @@
  "Search again": "Procurar de novo",
  "Camera shown": "Câmera mostrada",
  "3D part": "Peça em 3D",
- "Images per second": "Imagens por segundo"
+ "Images per second": "Imagens por segundo",
+ "Saved and written to disk.": "Guardado e escrito no disco.",
+ "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "O Klipper escreve os novos valores na configuração e reinicia. Não corte a energia antes da mensagem «Guardado»."
 }

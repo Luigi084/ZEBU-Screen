@@ -197,6 +197,7 @@ class Calibration(QObject):
     @Slot()
     def save(self):
         if not self._task and not self.pr.s.get("active"):
+            self.pr.saving = True
             self.pr.run_script("SAVE_CONFIG", lambda ok: None, restarts=True)
 
     mesh = Property("QVariantMap", lambda self: self._mesh, notify=meshChanged)

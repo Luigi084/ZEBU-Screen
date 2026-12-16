@@ -2,6 +2,7 @@
 import hashlib
 import os
 import re
+import socket
 import tempfile
 import threading
 import time
@@ -95,6 +96,17 @@ def crop_to_part(data):
 _SOLID = bytes(1 if v > 40 else 0 for v in range(256))
 
 
+def is_local(host):
+    """Vrai si cette adresse est celle de la machine où tourne l'écran."""
+    try:
+        fam, kind, proto, _, addr = socket.getaddrinfo(host, 0, type=socket.SOCK_STREAM)[0]
+        with socket.socket(fam, kind, proto) as s:
+            s.bind(addr)
+        return True
+    except OSError:
+        return False
+
+
 class Printer(QObject):
     changed = Signal()               # valeurs qui bougent (températures, progression…)
     structure = Signal()             # capteurs, macros, limites
@@ -130,6 +142,7 @@ class Printer(QObject):
         self._gcodes, self._web_presets, self.settings = {}, [], {}
         self._thumb = ""
         self._last_err = ("", 0.0)
+        self.saving = False              # SAVE_CONFIG demandé depuis cet écran
         self._thumbReady.connect(self._set_thumb)
         self._dirty = False
         self._flush = QTimer(self)
@@ -388,12 +401,30 @@ class Printer(QObject):
             self.load_webcams()
         elif method == "notify_klippy_ready":
             self._check_klippy()
+            self._to_disk(self.saving)
+            self.saving = False
         elif method in ("notify_klippy_shutdown", "notify_klippy_disconnected"):
             self._close_prompt()
             self._check_klippy()
+            self._to_disk()
         elif method == "notify_filelist_changed":
             self._metafn = None
             self.list_dir(self._dir)
+
+    def _to_disk(self, tell=False):
+        """Klipper remplace printer.cfg sans forcer l'écriture : courant coupé trop tôt, le fichier est vide."""
+        host = self.info.get("host", "127.0.0.1")
+
+        def work():
+            if not is_local(host):
+                return
+            os.sync()
+            if tell:
+                try:
+                    self.toast.emit(tr("Saved and written to disk."), "info")
+                except RuntimeError:         # application en cours de fermeture
+                    pass
+        threading.Thread(target=work, daemon=True).start()
 
     def _gcode_line(self, line):
         for l in line.splitlines():

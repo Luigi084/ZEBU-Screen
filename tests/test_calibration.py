@@ -43,9 +43,12 @@ def history():
     return r["result"]
 
 
+synced, said = [], []
+os.sync = lambda: synced.append(1)
 sim = simulator()
 q, pr, ui, v = build(size, PORT, "orange", rot)
 cal = ui.cal
+pr.toast.connect(lambda t, _k: said.append(t))
 
 
 def walk(it):
@@ -118,6 +121,7 @@ try:
     check("Klipper revient tout seul", until(lambda: pr.s["state"] == "standby") and not cal.pending)
 
     QTest.qWait(800)
+    check("printer.cfg forcé sur le disque, puis annoncé", len(synced) >= 1 and "Enregistré et écrit sur le disque." in said)
     tap("Réglages")
     check("le menu montre le réglage actuel", cal.shaperSummary == "X MZV 48 Hz")
     tap("Input shaper", "title", 600)
@@ -137,6 +141,12 @@ try:
     shot("courbe")
     tap("Y   EI  48.6 Hz")
     shot("courbe_y")
+    synced.clear(), said.clear()
+    tap("Enregistrer")
+    tap("Enregistrer", wait=600)
+    until(lambda: pr.s["state"] == "standby")
+    QTest.qWait(800)
+    check("input shaper : même protection à l'enregistrement", len(synced) >= 1 and "Enregistré et écrit sur le disque." in said)
     pr.start("Vase_torsade_PETG_0.2.gcode")
     QTest.qWait(900)
     check("pendant une impression : tout est verrouillé", not cal.free)
