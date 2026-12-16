@@ -1,0 +1,18 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb shellcheck python3-pyqt5 python3-pyqt5.qtquick \
+            python3-websocket python3-pil python3-pip qml-module-qtquick2 qml-module-qtquick-window2
+          /usr/bin/python3 -m pip install --break-system-packages "websockets>=14"
+      - run: shellcheck -S warning *.sh scripts/*
+      - run: /usr/bin/python3 -m zscreen.theme themes/*.json
+      - run: /usr/bin/python3 tests/test_lang.py
+      - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_ui.py
+      - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_ui.py 90 480x800
+      - run: xvfb-run -a -s "-screen 0 800x480x24" /usr/bin/python3 tests/test_update.py

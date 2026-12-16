@@ -1,0 +1,34 @@
+# Settings: `~/.config/zebu-screen/config.json`
+
+Only write what you want to change, then run `zebu-screen restart`.
+
+```json
+{
+  "printers": [{"name": "Small CoreXY", "host": "127.0.0.1", "port": 7125}],
+  "language": "en",
+  "theme": "vert-clair",
+  "presets": [{"name": "PETG", "extruder": 230, "heater_bed": 70}],
+  "quick": [{"label": "Home all", "icon": "home", "gcode": "G28"}],
+  "pages": ["home", "heat", "move", "files", "macros", "settings"]
+}
+```
+
+| Key | Role |
+|---|---|
+| `printers` | one or more machines, switched in Settings; add `api_key` if Moonraker needs one |
+| `language` | `en`, `fr`, `de`, `es`, `it`, `pt`; asked on first start |
+| `auto_update` | `true`: updates itself when the machine is free and the screen untouched for 5 min |
+| `rotation` | 0, 90, 180, 270: picture **and** touch turn together |
+| `logo` | picture shown on the home page |
+| `presets` | preheats; every key except `name` is a Klipper heater name |
+| `quick` | up to 6 home buttons; `"confirm": true` asks first; icon names are in `zscreen/icons.py` |
+| `pages` | page order; `{"file": "mine.qml", "label": "Mine", "icon": "grid"}` adds your own from `~/.config/zebu-screen/pages/` |
+| `hidden_macros` | macros to hide, besides those starting with `_` |
+| `move_speed`, `move_speed_z`, `extrude_speed` | manual speeds, mm/s |
+| `standby_min` | minutes before the clock screen, 0 for never |
+| `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
+
+## Translating
+
+Copy `lang/fr.json` to `~/.config/zebu-screen/lang/xx.json`, set `_name`, translate the values and keep
+`%1`, `%2`. Pull requests are welcome; `python3 tests/test_lang.py` checks for missing texts.

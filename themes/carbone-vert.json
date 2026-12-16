@@ -1,0 +1,13 @@
+{
+  "name": "Green carbon",
+  "bg": "#0d100e",
+  "text": "#f1f5ef",
+  "accent": "#63b92e",
+  "hot": "#ff9a3d",
+  "ok": "#63b92e",
+  "warn": "#f5c242",
+  "err": "#f25a4b",
+  "radius": 6,
+  "relief": 5,
+  "background": "carbon"
+}

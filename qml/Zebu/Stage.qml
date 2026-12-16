@@ -1,0 +1,73 @@
+import QtQuick 2.15
+
+// La pièce se remplit couche par couche : estompée au-dessus du trait, pleine en dessous.
+Item {
+    id: st
+    property real progress: 0
+    property int layerNo: 0
+    property int layers: 0
+    property string source
+    property bool live: true
+    readonly property real f: layers > 0 ? Math.min(1, layerNo / layers) : progress
+
+    Item {
+        id: part
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: st.live ? -24 : 0
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10
+        readonly property real ratio: ghost.implicitHeight > 0 ? ghost.implicitWidth / ghost.implicitHeight : 1
+        height: Math.min(st.height - 26, (st.width - (st.live ? 70 : 20)) / ratio)
+        width: height * ratio
+        visible: ghost.status === Image.Ready
+
+        Image {
+            id: ghost
+            anchors.fill: parent
+            source: st.source
+            opacity: st.live ? 0.2 : 1
+            smooth: true; mipmap: true
+        }
+        Item {
+            visible: st.live
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: parent.height * st.f
+            clip: true
+            Behavior on height { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+            Image {
+                anchors.bottom: parent.bottom
+                width: part.width; height: part.height
+                source: st.source
+                smooth: true; mipmap: true
+            }
+        }
+    }
+    Ico {
+        visible: !part.visible
+        anchors.centerIn: parent
+        name: "printer-3d-nozzle"; size: 90; color: app.theme.line
+    }
+    Rectangle {                             // plateau
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        width: parent.width; height: 5; radius: 2
+        color: app.theme.line
+    }
+    Item {                                  // couche en cours
+        visible: st.live && part.visible
+        width: parent.width
+        y: part.y + part.height * (1 - st.f)
+        Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        Rectangle { width: parent.width - tag.width; height: 2; y: -1; color: app.theme.accent }
+        Rectangle {
+            id: tag
+            anchors.right: parent.right
+            y: Math.max(-height / 2, -parent.y)
+            width: lay.implicitWidth + 16; height: 28
+            radius: Math.min(app.theme.radius, 8)
+            color: app.theme.accent
+            Num { id: lay; anchors.centerIn: parent; size: 20; color: app.theme.onAccent
+                  text: st.layers > 0 ? st.layerNo : Math.round(st.progress * 100) + " %" }
+        }
+    }
+}

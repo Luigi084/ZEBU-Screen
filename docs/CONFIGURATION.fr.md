@@ -1,0 +1,52 @@
+# Réglages : `~/.config/zebu-screen/config.json`
+
+Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
+
+```json
+{
+  "printers": [
+    {"name": "Petite CoreXY", "host": "127.0.0.1", "port": 7125},
+    {"name": "Grande CoreXY", "host": "192.168.1.50", "port": 7125}
+  ],
+  "language": "fr",
+  "theme": "carbone-vert",
+  "rotation": 0,
+  "logo": "~/.config/zebu-screen/logo.png",
+  "presets": [
+    {"name": "PETG", "extruder": 230, "heater_bed": 70},
+    {"name": "ABS", "extruder": 245, "heater_bed": 100, "chambre": 45}
+  ],
+  "quick": [
+    {"label": "Origines", "icon": "home", "gcode": "G28"},
+    {"label": "Plaque PEI", "icon": "swap-horizontal", "gcode": "CHANGER_PEI", "confirm": true}
+  ],
+  "pages": ["home", "heat", "move", "files", "macros", "settings"]
+}
+```
+
+| Clé | Rôle |
+|---|---|
+| `printers` | Une ou plusieurs machines ; on passe de l'une à l'autre dans Réglages. Ajouter `api_key` si Moonraker l'exige |
+| `language` | `fr`, `en`, `de`, `es`, `it` ou `pt` ; demandée au premier lancement |
+| `auto_update` | `true` : mise à jour seule, machine libre et écran non touché depuis 5 min. `false` : bouton dans Réglages |
+| `rotation` | 0, 90, 180 ou 270 : image **et** tactile tournent ensemble. Laisser 0 si le système tourne déjà l'écran |
+| `presets` | Préchauffages. Chaque clé autre que `name` est le nom Klipper d'une chauffe |
+| `quick` | Jusqu'à 6 boutons d'accueil : texte, icône (noms dans `zscreen/icons.py`), G-code, `confirm` pour demander avant |
+| `pages` | Ordre et choix des pages. `{"file": "ma_page.qml", "label": "Ma page", "icon": "grid"}` ajoute la sienne, à placer dans `~/.config/zebu-screen/pages/` |
+| `hidden_macros` | Macros à masquer, en plus de celles qui commencent par `_` |
+| `move_speed`, `move_speed_z`, `extrude_speed` | Vitesses des déplacements manuels, en mm/s |
+| `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais |
+| `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
+
+## Page personnelle
+
+```qml
+import QtQuick 2.15
+import Zebu 1.0
+
+Column {
+    spacing: 10
+    Txt { text: L.tr("Nozzle") + " : " + Math.round(pr.s.temps["extruder"].t) + "°" }
+    Btn { label: "Purger"; kind: "accent"; onClicked: pr.gcode("PURGE_LIGNE") }
+}
+```

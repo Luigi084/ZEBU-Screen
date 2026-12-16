@@ -1,0 +1,12 @@
+{
+  "name": "Workshop",
+  "bg": "#171c20",
+  "text": "#f0f2ef",
+  "accent": "#4fb3e8",
+  "hot": "#ff8b3d",
+  "ok": "#6fcf7c",
+  "warn": "#f2b63c",
+  "err": "#f2574d",
+  "radius": 10,
+  "relief": 4
+}

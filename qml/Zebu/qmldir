@@ -1,0 +1,12 @@
+module Zebu
+Txt 1.0 Txt.qml
+Num 1.0 Num.qml
+Ico 1.0 Ico.qml
+Btn 1.0 Btn.qml
+Panel 1.0 Panel.qml
+Stage 1.0 Stage.qml
+Graph 1.0 Graph.qml
+HeaterRow 1.0 HeaterRow.qml
+Stepper 1.0 Stepper.qml
+Choice 1.0 Choice.qml
+singleton L 1.0 L.qml

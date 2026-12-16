@@ -1,0 +1,24 @@
+#!/bin/sh
+# Bascule entre ZEBU Screen et KlipperScreen. / Switches between ZEBU Screen and KlipperScreen.
+fr=; case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}$(cat /etc/timezone 2>/dev/null)" in fr*|*Europe/Paris) fr=1 ;; esac
+m() { if [ -n "$fr" ]; then echo "$1"; else echo "$2"; fi; }
+KS=KlipperScreen.service ZS=zebu-screen.service
+has_ks() { systemctl cat "$KS" >/dev/null 2>&1; }
+case "$1" in
+  essai|try) sudo systemctl start "$ZS" &&
+    m "ZEBU Screen est à l'écran. Au prochain redémarrage, l'écran d'avant revient tout seul." \
+      "ZEBU Screen is on display. The previous screen comes back at the next reboot." ;;
+  garder|keep)
+    has_ks && sudo systemctl disable "$KS"
+    sudo systemctl enable "$ZS" && sync && sudo systemctl start "$ZS" &&
+    m "ZEBU Screen démarrera avec la machine." "ZEBU Screen will start with the machine." ;;
+  retour|revert)
+    sudo systemctl disable "$ZS" 2>/dev/null; sudo systemctl stop "$ZS"
+    has_ks && sudo systemctl enable "$KS" && sync && sudo systemctl start "$KS" &&
+    m "KlipperScreen est de retour." "KlipperScreen is back." ;;
+  relancer|restart) sudo systemctl restart "$ZS" ;;
+  journal|log) journalctl -u "$ZS" -n 60 --no-pager ;;
+  etat|status) for s in $ZS $KS; do echo "$s: $(systemctl is-active $s), $(systemctl is-enabled $s 2>/dev/null)"; done ;;
+  *) m "Usage : zebu-screen essai | garder | retour | relancer | journal | etat" \
+       "Usage: zebu-screen try | keep | revert | restart | log | status"; exit 1 ;;
+esac

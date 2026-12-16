@@ -1,0 +1,573 @@
+"""État de l'imprimante, calculé depuis Moonraker et exposé à l'interface QML."""
+import hashlib
+import os
+import re
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+from collections import deque
+from datetime import datetime, timedelta
+
+from .i18n import tr
+from .moonraker import Moonraker
+from .qt import ALPHA8, QImage, QObject, QTimer, QUrl, Property, Signal, Slot
+
+LABELS = {"extruder": "Nozzle", "heater_bed": "Bed", "chamber": "Chamber", "chambre": "Chamber"}
+ICONS = {"extruder": "printer-3d-nozzle", "heater_bed": "radiator"}
+HIST = 300                           # points d'historique (1 par seconde)
+
+
+def fmt_dur(sec):
+    if sec is None or sec < 0:
+        return "—"
+    h, r = divmod(int(sec), 3600)
+    m, s = divmod(r, 60)
+    return f"{h} h {m:02d}" if h else f"{m} min" if m >= 10 else f"{m} min {s:02d}" if m else f"{s} s"
+
+
+def label_for(obj):
+    short = obj.split(" ", 1)[-1]
+    if short.lower() in LABELS:
+        return tr(LABELS[short.lower()])
+    m = re.fullmatch(r"extruder(\d+)", short)
+    return f"{tr('Nozzle')} {int(m.group(1)) + 1}" if m else (short[:1].upper() + short[1:]).replace("_", " ")
+
+
+def crop_to_part(data):
+    """Recadre l'aperçu du slicer au plus près de la pièce (pixels non transparents)."""
+    img = QImage()
+    if not img.loadFromData(data):
+        return None
+    if not img.hasAlphaChannel():
+        return img
+    a = img.convertToFormat(ALPHA8)
+    w, h, bpl = a.width(), a.height(), a.bytesPerLine()
+    ptr = a.constBits()
+    ptr.setsize(h * bpl)
+    buf = bytes(ptr)
+    top = bottom = left = right = None
+    for y in range(h):
+        row = buf[y * bpl:y * bpl + w]
+        solid = row.translate(_SOLID)
+        i = solid.find(1)
+        if i < 0:
+            continue
+        j = solid.rfind(1)
+        top = y if top is None else top
+        bottom = y
+        left = i if left is None else min(left, i)
+        right = j if right is None else max(right, j)
+    if top is None:
+        return None
+    return img.copy(left, top, right - left + 1, bottom - top + 1)
+
+
+_SOLID = bytes(1 if v > 40 else 0 for v in range(256))
+
+
+class Printer(QObject):
+    changed = Signal()               # valeurs qui bougent (températures, progression…)
+    structure = Signal()             # capteurs, macros, limites
+    filesChanged = Signal()
+    historyChanged = Signal()
+    logChanged = Signal()
+    promptChanged = Signal()
+    thumbChanged = Signal()
+    toast = Signal(str, str)         # texte, genre (info | error)
+    _thumbReady = Signal(str, str)
+
+    def __init__(self, cfg):
+        super().__init__()
+        self.cfg = cfg
+        self.mr = None
+        self.info = {}
+        self._conn = "offline"
+        self._msg = ""
+        self._raw, self._meta, self._metafn = {}, {}, None
+        self._s = {}
+        self._heaters, self._macros, self._limits = [], [], {}
+        self._files, self._dir = {"dirs": [], "files": []}, "gcodes"
+        self._hist = {}
+        self._log = deque(maxlen=80)
+        self._prompt, self._building = {}, {}
+        self._thumb = ""
+        self._last_err = ("", 0.0)
+        self._thumbReady.connect(self._set_thumb)
+        self._dirty = False
+        self._flush = QTimer(self)
+        self._flush.setInterval(400)         # regroupe les mises à jour, ménage le Pi
+        self._flush.timeout.connect(self._on_flush)
+        self._flush.start()
+        self._sec = QTimer(self)
+        self._sec.setInterval(1000)
+        self._sec.timeout.connect(self._on_second)
+        self._sec.start()
+        self._retry = QTimer(self)
+        self._retry.setInterval(2000)
+        self._retry.timeout.connect(self._check_klippy)
+
+    # ------------------------------------------------------------ connexion
+    def connect_to(self, info):
+        if self.mr:
+            self.mr.stop()
+            for sig in (self.mr.opened, self.mr.closed):
+                sig.disconnect()
+        self.info = info
+        self._reset("offline")
+        self._files, self._dir = {"dirs": [], "files": []}, "gcodes"
+        self.filesChanged.emit()
+        self._log.clear()
+        self.logChanged.emit()
+        self.mr = Moonraker(info.get("host", "127.0.0.1"), int(info.get("port", 7125)),
+                            info.get("api_key", ""))
+        self.mr.notify = self._notify
+        self.mr.opened.connect(self._opened)
+        self.mr.closed.connect(lambda: self._reset("offline"))
+
+    def _reset(self, conn, msg=""):
+        self._conn, self._msg = conn, msg
+        self._raw, self._hist = {}, {}
+        self._metafn, self._meta = None, {}
+        self._retry.stop()
+        self._close_prompt()
+        if conn == "offline":
+            self._heaters, self._macros, self._limits = [], [], {}
+            self.structure.emit()
+        self._compute()
+
+    def _opened(self):
+        def after(_res, err):
+            if err:
+                self._reset("error", tr("Moonraker refused the connection: %1", err))
+                return
+            self._check_klippy()
+        self.mr.identify(after)
+
+    def _check_klippy(self):
+        def after(res, _err):
+            st = (res or {}).get("klippy_state", "disconnected")
+            if st == "ready":
+                self._retry.stop()
+                self._load()
+                return
+            self._retry.start()
+            if st == "disconnected":
+                self._set_conn("starting", tr("Klipper is not running yet."))
+                return
+            self.mr.call("printer.info", cb=lambda r, _e: self._set_conn(
+                "starting" if st == "startup" else "error", (r or {}).get("state_message", "")))
+        self.mr.call("server.info", cb=after)
+
+    def _set_conn(self, conn, msg=""):
+        if (conn, msg) != (self._conn, self._msg):
+            self._conn, self._msg = conn, msg.strip()
+            self._compute()
+
+    def _load(self):
+        self.mr.call("printer.objects.list", cb=self._got_objects)
+        self.list_dir(self._dir)
+
+    def _got_objects(self, res, err):
+        if err:
+            return
+        objs = res["objects"]
+        self._objs = objs
+        want = ["webhooks", "print_stats", "virtual_sdcard", "display_status", "gcode_move",
+                "toolhead", "heaters", "fan", "pause_resume", "idle_timeout", "exclude_object"]
+        sub = {o: None for o in want if o in objs}
+        for o in objs:
+            if re.match(r"(extruder\d*|heater_bed)$", o) or \
+                    o.startswith(("heater_generic ", "temperature_sensor ", "temperature_fan ")):
+                sub[o] = None
+
+        def settings(r, _e):
+            st = ((r or {}).get("status") or {}).get("configfile", {}).get("settings", {})
+            self._build_structure(sub, st)
+            self.mr.call("printer.objects.subscribe", {"objects": sub}, subscribed)
+
+        def subscribed(r, e):
+            if e:
+                self._set_conn("error", e)
+                return
+            self._raw = r["status"]
+            self._conn, self._msg = "ready", ""
+            self._compute()
+            self.mr.call("server.temperature_store", {"include_monitors": False}, stored)
+
+        def stored(r, _e):                  # courbe déjà remplie au démarrage
+            for h in self._heaters:
+                d = (r or {}).get(h["id"]) or {}
+                t = d.get("temperatures") or []
+                g = d.get("targets") or [0] * len(t)
+                self._hist[h["id"]] = deque([(a, b or 0) for a, b in zip(t, g) if a is not None][-HIST:],
+                                            maxlen=HIST)
+            self.historyChanged.emit()
+        self.mr.call("printer.objects.query", {"objects": {"configfile": ["settings"]}}, settings)
+
+    def _build_structure(self, sub, st):
+        heaters = []
+        for o in sub:
+            short = o.split(" ", 1)[-1]
+            is_heater = o.startswith(("extruder", "heater_bed", "heater_generic "))
+            if not is_heater and not o.startswith(("temperature_sensor ", "temperature_fan ")):
+                continue
+            c = st.get(o) or st.get(o.lower()) or {}
+            heaters.append({"id": o, "short": short, "label": "",
+                            "icon": ICONS.get(short.rstrip("0123456789"), "thermometer"),
+                            "heater": is_heater, "max": int(c.get("max_temp", 0) or 0)})
+        rank = {"extruder": 0, "heater_bed": 2}
+        heaters.sort(key=lambda h: (not h["heater"],
+                                    rank.get(h["id"], 1 if h["id"].startswith("extruder") else 3)))
+        self._heaters = heaters
+        hidden = {m.upper() for m in self.cfg["hidden_macros"]}
+        macros = []
+        for o in self._objs:
+            if not o.startswith("gcode_macro "):
+                continue
+            n = o[12:]
+            c = st.get(o.lower()) or st.get(o) or {}
+            if n.startswith("_") or n.upper() in hidden or c.get("rename_existing"):
+                continue
+            desc = c.get("description", "")
+            macros.append({"name": n, "label": n.replace("_", " "),
+                           "desc": "" if desc == "G-Code macro" else desc})
+        self._macros = sorted(macros, key=lambda m: m["name"])
+        self.structure.emit()
+
+    # ------------------------------------------------------------ notifications
+    def _notify(self, method, params):
+        if method == "notify_status_update" and params:
+            for o, vals in params[0].items():
+                self._raw.setdefault(o, {}).update(vals)
+            self._dirty = True
+        elif method == "notify_gcode_response" and params:
+            self._gcode_line(params[0])
+        elif method == "notify_klippy_ready":
+            self._check_klippy()
+        elif method in ("notify_klippy_shutdown", "notify_klippy_disconnected"):
+            self._close_prompt()
+            self._check_klippy()
+        elif method == "notify_filelist_changed":
+            self._metafn = None
+            self.list_dir(self._dir)
+
+    def _gcode_line(self, line):
+        for l in line.splitlines():
+            if l.startswith("// action:"):
+                self._action(l[10:].strip())
+                continue
+            if l.startswith("!!"):
+                self._error(l[2:].strip())
+            if re.match(r"(ok|B:|T\d*:)", l):
+                continue
+            self._log.append({"t": l[3:] if l.startswith(("// ", "!! ")) else l,
+                              "err": l.startswith("!!")})
+            self.logChanged.emit()
+
+    def _error(self, txt):
+        now = time.time()
+        if txt and (txt != self._last_err[0] or now - self._last_err[1] > 3):
+            self._last_err = (txt, now)
+            self.toast.emit(txt, "error")
+
+    # fenêtres demandées par une macro : même protocole « action:prompt_* » que KlipperScreen,
+    # Mainsail et Fluidd
+    def _action(self, a):
+        if not a.startswith("prompt_"):
+            return
+        cmd, _, arg = a.partition(" ")
+        b = self._building
+        if cmd == "prompt_begin":
+            self._building = {"title": arg, "text": [], "buttons": [], "footer": []}
+        elif cmd == "prompt_text" and b:
+            b["text"].append(arg)
+        elif cmd in ("prompt_button", "prompt_footer_button") and b:
+            p = (arg.split("|") + ["", ""])[:3]
+            b["footer" if "footer" in cmd else "buttons"].append(
+                {"label": p[0], "gcode": p[1] or p[0], "style": p[2]})
+        elif cmd == "prompt_show" and b:
+            self._prompt = dict(b, text="\n".join(b["text"]))
+            self.promptChanged.emit()
+        elif cmd == "prompt_end":
+            self._close_prompt()
+
+    def _close_prompt(self):
+        if self._prompt or self._building:
+            self._prompt, self._building = {}, {}
+            self.promptChanged.emit()
+
+    # ------------------------------------------------------------ calculs
+    def _on_flush(self):
+        if self._dirty:
+            self._dirty = False
+            self._compute()
+
+    def _on_second(self):
+        if self._conn != "ready":
+            return
+        for h in self._heaters:
+            o = self._raw.get(h["id"], {})
+            if o.get("temperature") is not None:
+                d = self._hist.setdefault(h["id"], deque(maxlen=HIST))
+                d.append((o["temperature"], o.get("target") or 0))
+        self.historyChanged.emit()
+
+    def _compute(self):
+        r = self._raw
+        ps, vs = r.get("print_stats", {}), r.get("virtual_sdcard", {})
+        gm, th = r.get("gcode_move", {}), r.get("toolhead", {})
+        state = ps.get("state", "standby") if self._conn == "ready" else self._conn
+        if self._conn == "ready" and r.get("webhooks", {}).get("state", "ready") != "ready":
+            state = "error"
+            self._msg = r["webhooks"].get("state_message", "")
+        elif state == "error" and self._conn == "ready":
+            state = "failed"         # impression arrêtée sur erreur, Klipper reste prêt
+            self._msg = ps.get("message", "")
+        fn = ps.get("filename") or ""
+        if self._conn == "ready" and fn != self._metafn:
+            self._metafn, self._meta = fn, {}
+            self._thumb = ""
+            self.thumbChanged.emit()
+            if fn:
+                self.mr.call("server.files.metadata", {"filename": fn},
+                             lambda res, _e, fn=fn: self._got_meta(fn, res))
+        m = self._meta
+        active = state in ("printing", "paused")
+
+        prog = vs.get("progress") or 0.0
+        fp, gs, ge = vs.get("file_position"), m.get("gcode_start_byte"), m.get("gcode_end_byte")
+        if fp and gs and ge and ge > gs:
+            prog = min(1.0, max(0.0, (fp - gs) / (ge - gs)))
+        if state == "complete":
+            prog = 1.0
+        pd = ps.get("print_duration") or 0
+        rem = None
+        if active:
+            if prog > 0.02 and pd > 0:
+                rem = pd / prog - pd
+            elif m.get("estimated_time"):
+                rem = max(0, m["estimated_time"] - pd)
+
+        inf = ps.get("info") or {}
+        cl, tl = inf.get("current_layer"), inf.get("total_layer") or m.get("layer_count")
+        z = (gm.get("gcode_position") or [0, 0, 0])[2]
+        if not cl and active and pd > 0:
+            lh, flh = m.get("layer_height"), m.get("first_layer_height")
+            if lh and flh and z:
+                cl = max(1, round((z - flh) / lh) + 1)
+        if cl and tl:
+            cl = min(cl, tl)
+        if state == "complete":
+            cl = tl
+
+        temps = {}
+        for h in self._heaters:
+            o = r.get(h["id"], {})
+            temps[h["id"]] = {"t": o.get("temperature"), "target": o.get("target") or 0,
+                              "power": o.get("power") or 0}
+        homed = th.get("homed_axes") or ""
+        self._s = {
+            "state": state, "msg": self._msg, "active": active,
+            "file": os.path.splitext(os.path.basename(fn))[0], "path": fn,
+            "progress": prog, "layer": int(cl or 0), "layers": int(tl or 0),
+            "elapsed": fmt_dur(ps.get("total_duration") or 0),
+            "remaining": fmt_dur(rem),
+            "eta": (datetime.now() + timedelta(seconds=rem)).strftime("%H:%M") if rem is not None else "—",
+            "speed": round((gm.get("speed_factor") or 1) * 100),
+            "flow": round((gm.get("extrude_factor") or 1) * 100),
+            "fan": round((r.get("fan", {}).get("speed") or 0) * 100), "hasFan": "fan" in r,
+            "zoff": round((gm.get("homing_origin") or [0, 0, 0])[2], 3),
+            "pos": [round(v, 2) for v in (gm.get("gcode_position") or [0, 0, 0])[:3]],
+            "homed": homed, "allHomed": all(a in homed for a in "xyz"),
+            "canExtrude": bool(r.get("extruder", {}).get("can_extrude")),
+            "temps": temps,
+            "busy": r.get("idle_timeout", {}).get("state") == "Printing" and not active,
+        }
+        self.changed.emit()
+
+    def _got_meta(self, fn, res):
+        if fn != self._metafn:
+            return
+        self._meta = res or {}
+        url = self._thumb_url(os.path.dirname(fn), self._meta.get("thumbnails"), 0)
+        if url:
+            threading.Thread(target=self._fetch_thumb, args=(fn, url), daemon=True).start()
+        self._compute()
+
+    def _thumb_url(self, folder, thumbs, want):
+        """Adresse de l'aperçu : le plus grand (want=0) ou le plus petit suffisant."""
+        th = sorted((t for t in thumbs or [] if t.get("relative_path")),
+                    key=lambda t: t.get("width", 0))
+        if not th:
+            return ""
+        t = th[-1] if not want else next((t for t in th if t.get("width", 0) >= want), th[-1])
+        rel = os.path.normpath(os.path.join(folder, t["relative_path"]))
+        return f"{self.mr.http}/server/files/gcodes/{urllib.parse.quote(rel)}"
+
+    def _fetch_thumb(self, fn, url):
+        try:
+            with urllib.request.urlopen(url, timeout=5) as r:
+                img = crop_to_part(r.read())
+            if img is None:
+                return
+            name = hashlib.sha1((url + str(time.time())).encode()).hexdigest()[:16] + ".png"
+            path = os.path.join(self._cache(), name)
+            img.save(path)
+            self._thumbReady.emit(fn, path)
+        except Exception as e:
+            print("Aperçu indisponible :", e)
+
+    def _cache(self):
+        if not hasattr(self, "_tmp"):
+            self._tmp = tempfile.TemporaryDirectory(prefix="zebu-screen-")
+        return self._tmp.name
+
+    def _set_thumb(self, fn, path):
+        if fn == self._metafn:
+            self._thumb = QUrl.fromLocalFile(path).toString()
+            self.thumbChanged.emit()
+
+    # ------------------------------------------------------------ propriétés QML
+    s = Property("QVariantMap", lambda self: self._s, notify=changed)
+    heaters = Property("QVariantList", lambda self: [dict(h, label=label_for(h["id"])) for h in self._heaters], notify=structure)
+    macros = Property("QVariantList", lambda self: self._macros, notify=structure)
+    files = Property("QVariantMap", lambda self: self._files, notify=filesChanged)
+    folder = Property(str, lambda self: self._dir, notify=filesChanged)
+    thumb = Property(str, lambda self: self._thumb, notify=thumbChanged)
+    prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
+    log = Property("QVariantList", lambda self: list(self._log), notify=logChanged)
+
+    @Slot(str, result="QVariantList")
+    def history(self, hid):
+        return [list(p) for p in self._hist.get(hid, ())]
+
+    # ------------------------------------------------------------ commandes
+    def _send(self, method, params=None, cb=None):
+        def after(res, err):
+            if err:
+                self._error(err)
+            elif cb:
+                cb(res)
+        if not self.mr or not self.mr.call(method, params, after):
+            self.toast.emit(tr("Printer not connected: command not sent."), "error")
+
+    @Slot(str)
+    def gcode(self, script):
+        self._send("printer.gcode.script", {"script": script})
+
+    @Slot(str, float)
+    def setTemp(self, short, target):
+        self.gcode(f"SET_HEATER_TEMPERATURE HEATER={short} TARGET={target:.0f}")
+
+    @Slot("QVariantMap")
+    def preset(self, p):
+        for h in self._heaters:
+            if h["heater"] and p.get(h["short"]) is not None:
+                self.setTemp(h["short"], float(p[h["short"]]))
+
+    @Slot()
+    def cooldown(self):
+        self.gcode("TURN_OFF_HEATERS")
+
+    def _relative(self, move):
+        self.gcode(f"SAVE_GCODE_STATE NAME=_zebu_screen\n{move}\nRESTORE_GCODE_STATE NAME=_zebu_screen")
+
+    @Slot(str, float)
+    def move(self, axis, dist):
+        f = self.cfg["move_speed_z" if axis == "Z" else "move_speed"] * 60
+        self._relative(f"G91\nG1 {axis}{dist:g} F{f:g}")
+
+    @Slot(float)
+    def extrude(self, dist):
+        self._relative(f"M83\nG1 E{dist:g} F{self.cfg['extrude_speed'] * 60:g}")
+
+    @Slot(float)
+    def babystep(self, d):
+        self.gcode(f"SET_GCODE_OFFSET Z_ADJUST={d:+g}" + (" MOVE=1" if self._s.get("allHomed") else ""))
+
+    @Slot(int)
+    def setSpeed(self, v):
+        self.gcode(f"M220 S{max(10, min(300, v))}")
+
+    @Slot(int)
+    def setFlow(self, v):
+        self.gcode(f"M221 S{max(50, min(150, v))}")
+
+    @Slot(int)
+    def setFan(self, v):
+        self.gcode(f"M106 S{round(max(0, min(100, v)) * 2.55)}")
+
+    @Slot()
+    def pause(self):
+        self._send("printer.print.pause")
+
+    @Slot()
+    def resume(self):
+        self._send("printer.print.resume")
+
+    @Slot()
+    def cancel(self):
+        self._send("printer.print.cancel")
+
+    @Slot(str)
+    def start(self, path):
+        self._send("printer.print.start", {"filename": path})
+
+    @Slot()
+    def clearJob(self):
+        self.gcode("SDCARD_RESET_FILE")
+
+    @Slot()
+    def emergencyStop(self):
+        self._send("printer.emergency_stop")
+
+    @Slot()
+    def restartKlipper(self):
+        self._send("printer.restart")
+
+    @Slot()
+    def restartFirmware(self):
+        self._send("printer.firmware_restart")
+
+    @Slot()
+    def reboot(self):
+        self._send("machine.reboot")
+
+    @Slot()
+    def shutdown(self):
+        self._send("machine.shutdown")
+
+    @Slot()
+    def dismissPrompt(self):
+        self._close_prompt()
+        self.gcode('RESPOND type="command" msg="action:prompt_end"')
+
+    @Slot(str)
+    def list_dir(self, path):
+        def got(res, err):
+            if err:
+                if path != "gcodes":         # dossier supprimé : retour à la racine
+                    self.list_dir("gcodes")
+                return
+            folder = path[len("gcodes"):].strip("/")
+            files = []
+            for f in res.get("files", []):
+                if not f["filename"].lower().endswith((".gcode", ".g", ".gco")):
+                    continue
+                files.append({
+                    "name": os.path.splitext(f["filename"])[0],
+                    "path": f"{folder}/{f['filename']}" if folder else f["filename"],
+                    "modified": f.get("modified", 0),
+                    "date": datetime.fromtimestamp(f.get("modified", 0)).strftime("%d/%m %H:%M"),
+                    "time": fmt_dur(f["estimated_time"]) if f.get("estimated_time") else "",
+                    "weight": f"{f['filament_weight_total']:.0f} g" if f.get("filament_weight_total") else "",
+                    "filament": (f.get("filament_type") or "").split(";")[0],
+                    "thumb": self._thumb_url(folder, f.get("thumbnails"), 160)})
+            files.sort(key=lambda f: -f["modified"])
+            dirs = sorted(d["dirname"] for d in res.get("dirs", []) if not d["dirname"].startswith("."))
+            self._dir, self._files = path, {"dirs": dirs, "files": files}
+            self.filesChanged.emit()
+        if self.mr:
+            self.mr.call("server.files.get_directory", {"path": path, "extended": True}, got)
