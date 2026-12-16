@@ -24,10 +24,10 @@ def wait(ms):
     (q.exec if QT == 6 else q.exec_)()
 
 
-def run(port, web, own=False):
+def run(port, web, own=False, real=False, then=None):
     global bad
     sim = subprocess.Popen([os.environ.get("SIM_PY", sys.executable), f"{ROOT}/tools/sim_moonraker.py", "--port", str(port),
-                            "--web", web], stdout=subprocess.PIPE, text=True)
+                            "--web", web] + (["--real-macros", "--state", "paused"] if real else []), stdout=subprocess.PIPE, text=True)
     sim.stdout.readline()
     pr = Printer(DEFAULTS, own)
     pr.connect_to({"name": "t", "host": "127.0.0.1", "port": port})
@@ -35,6 +35,8 @@ def run(port, web, own=False):
     got = pr.presets
     pr.preset(got[0])
     wait(500)
+    if then:
+        then(pr)
     ws = websocket.create_connection(f"ws://127.0.0.1:{port}/websocket")
     ws.send(json.dumps({"jsonrpc": "2.0", "id": 9, "method": "sim.history", "params": {}}))
     r = {}
@@ -64,6 +66,30 @@ got, _ = run(7313, "")
 check("aucun des deux : valeurs par défaut", got == DEFAULTS["presets"])
 got, _ = run(7314, "fluidd", own=True)
 check("config.json garde la priorité", got == DEFAULTS["presets"])
+
+seen = {}
+
+
+def filament(pr):
+    seen.update(mats=pr.materials, heat=pr.macrosHeat)
+    pr.gcode("M104 S0")                  # sans effet sur le simulateur
+    pr.setTemp("extruder", 240)
+    pr.setFan(40)
+    wait(900)
+    pr.startFilament("load", 230)
+    wait(1500)
+    seen.update(stage=pr.filament["stage"], target=pr.s["temps"]["extruder"]["target"], fan=pr.s["fan"])
+
+
+got, sent = run(7315, "fluidd", real=True, then=filament)
+check("macros PREHEAT_* : passent avant Fluidd", [p["name"] for p in got] == ["PLA", "PETG", "ABS"])
+check("leurs températures sont lues", (got[2]["extruder"], got[2]["heater_bed"]) == (100, 98))
+check("le bouton lance la macro, rien d'autre", sent[0] == "PREHEAT_PLA" and "TARGET=100" not in " ".join(sent))
+check("page Filament : températures d'extrusion, pas celles du préchauffage",
+      seen["mats"] == [{"name": "PLA", "temp": 210}, {"name": "PETG", "temp": 230}, {"name": "ABS", "temp": 245}])
+check("macro qui chauffe seule : lancée directement", seen["heat"] and seen["stage"] == "done"
+      and sent[sent.index("LOAD_FILAMENT") - 1].startswith("M106"))
+check("en pause : buse et ventilateur remis comme avant", seen["target"] == 240 and seen["fan"] == 40)
 print("Tout est bon." if not bad else f"{bad} échec(s)")
 sys.stdout.flush()
 os._exit(bool(bad))

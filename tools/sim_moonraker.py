@@ -64,6 +64,11 @@ MACROS = {"PRINT_START": "Prépare l'impression", "PRINT_END": "", "CHANGER_PEI"
 
 
 WEB = ""
+BODY = {}
+REAL = {"PREHEAT_PLA": "\nM140 S55\nM104 S100\nled_on", "PREHEAT_PETG": "\nM140 S70\nM104 S100\nled_on",
+        "PREHEAT_ABS": "\nM140 S98\nM104 S100\nled_on",
+        "LOAD_FILAMENT": "\n_LED_CHARGE\nM109 S230\nM83\nG1 E65 F700\nM109 S0\nM106 S255",
+        "UNLOAD_FILAMENT": "\n M109 S230\nM83\nG1 E-150 F700\nM109 S0"}
 
 
 class Sim:
@@ -192,6 +197,9 @@ class Sim:
                 await self.say("// Scan du plateau terminé, écart 0.082 mm")
             elif c == "RESPOND":
                 await self.say("// action:prompt_end")
+            elif c in ("LOAD_FILAMENT", "UNLOAD_FILAMENT"):
+                await asyncio.sleep(0.5)
+                HEATERS["extruder"][1], self.fan = 0, 1.0
             elif c in MACROS:
                 await self.say(f"// {c} terminé")
             elif c not in ("SAVE_GCODE_STATE", "RESTORE_GCODE_STATE", "M83"):
@@ -211,7 +219,7 @@ class Sim:
         if m == "printer.objects.query":
             st = {k: {"max_temp": h[2]} for k, h in HEATERS.items()}
             st["extruder"]["max_extrude_only_distance"] = 50.0
-            st.update({"gcode_macro " + k.lower(): {"description": v or "G-Code macro"} for k, v in MACROS.items()})
+            st.update({"gcode_macro " + k.lower(): {"description": v or "G-Code macro", "gcode": BODY.get(k, "")} for k, v in MACROS.items()})
             return {"status": {"configfile": {"settings": st}}}
         if m == "printer.objects.subscribe":
             return {"status": self.status()}
@@ -305,11 +313,15 @@ async def main():
     ap.add_argument("--port", type=int, default=7125)
     ap.add_argument("--state", default="standby")
     ap.add_argument("--no-filament-macros", action="store_true")
+    ap.add_argument("--real-macros", action="store_true", help="macros PREHEAT_* et LOAD_FILAMENT complètes")
     ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")
     ap.add_argument("--at", type=float, default=0.37)
     a = ap.parse_args()
     global WEB
     WEB = a.web
+    if a.real_macros:
+        MACROS.update({k: "" for k in REAL})
+        BODY.update(REAL)
     if a.no_filament_macros:
         del MACROS["CHARGER_FILAMENT"], MACROS["RETIRER_FILAMENT"]
     sim = Sim(a)

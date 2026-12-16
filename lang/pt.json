@@ -121,5 +121,6 @@
  "Purge more": "Purgar mais",
  "Nozzle heating to %1°": "Bico a aquecer a %1°",
  "Loading filament": "A carregar filamento",
- "Unloading filament": "A descarregar filamento"
+ "Unloading filament": "A descarregar filamento",
+ "Your Klipper macros set the temperature themselves.": "As suas macros do Klipper regulam a temperatura sozinhas."
 }

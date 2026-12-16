@@ -32,6 +32,8 @@ DEFAULTS = {
         "load_macro": "", "unload_macro": "",       # vide : détectée (LOAD_FILAMENT…), sinon séquence intégrée
         "load_mm": 60, "purge_mm": 30, "unload_mm": 80,
         "speed": 5, "purge_speed": 3,               # mm/s
+        # température de chargement par matière, si le préchauffage est trop froid pour extruder
+        "temps": {"PLA": 210, "PETG": 230, "ABS": 245, "ASA": 250, "TPU": 225},
     },
     "hidden_macros": [],
     "extrude_speed": 5,             # mm/s

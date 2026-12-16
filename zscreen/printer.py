@@ -122,8 +122,9 @@ class Printer(QObject):
         self._hist = {}
         self._log = deque(maxlen=80)
         self._prompt, self._building = {}, {}
-        self._fil = {"stage": "idle"}
-        self._objs, self._step = [], 50
+        self._fil, self._fil_restore = {"stage": "idle"}, None
+        self._objs, self._step, self._min_extrude = [], 50, 170.0
+        self._gcodes, self._web_presets = {}, []
         self._thumb = ""
         self._last_err = ("", 0.0)
         self._thumbReady.connect(self._set_thumb)
@@ -156,6 +157,7 @@ class Printer(QObject):
         self.filesChanged.emit()
         self._log.clear()
         self.logChanged.emit()
+        self._objs, self._gcodes, self._web_presets = [], {}, []
         self._presets = self.cfg["presets"]
         self.presetsChanged.emit()
         self.mr = Moonraker(info.get("host", "127.0.0.1"), int(info.get("port", 7125)),
@@ -209,16 +211,14 @@ class Printer(QObject):
         self.list_dir(self._dir)
         self._load_presets()
 
-    # ---- préchauffages : config.json s'il en contient, sinon ceux de Fluidd, sinon de Mainsail
+    # ---- préchauffages : config.json s'il en contient, sinon les macros Klipper, Fluidd, Mainsail
     def _load_presets(self):
         if self._own_presets or self._conn == "offline" and not self.mr:
             return
 
         def apply(presets):
-            presets = presets or self.cfg["presets"]
-            if presets != self._presets:
-                self._presets = presets
-                self.presetsChanged.emit()
+            self._web_presets = presets
+            self._apply_presets()
 
         def fluidd(res, _err):
             found = web_presets((res or {}).get("value"), "active")
@@ -229,6 +229,44 @@ class Printer(QObject):
                              lambda r, _e: apply(web_presets((r or {}).get("value"), "bool")))
         self.mr.call("server.database.get_item",
                      {"namespace": "fluidd", "key": "uiSettings.dashboard.tempPresets"}, fluidd)
+
+    def _apply_presets(self):
+        self._presets = self.cfg["presets"] if self._own_presets else \
+            self._macro_presets() or self._web_presets or self.cfg["presets"]
+        self.presetsChanged.emit()
+
+    def _macro_presets(self):
+        """Macros Klipper PREHEAT_PLA, PRECHAUFFE_PETG… : le bouton « PLA » lance la macro."""
+        out = []
+        for o in self._objs:
+            m = re.fullmatch(r"gcode_macro ((?:PREHEAT|PRECHAUFFE|PRECHAUFFAGE)_(\w+))", o, re.I)
+            if not m:
+                continue
+            p = {"name": m.group(2).replace("_", " ").upper(), "macro": m.group(1)}
+            # températures écrites en clair dans la macro : reprises dans le pavé numérique
+            for heater, codes in (("extruder", "M10[49]"), ("heater_bed", "M1[49]0")):
+                t = re.search(rf"^\s*{codes}\s+S(\d+(?:\.\d+)?)\b", self._gcodes.get(m.group(1).upper(), ""), re.M | re.I)
+                if t and float(t.group(1)) > 0:
+                    p[heater] = float(t.group(1))
+            out.append(p)
+        return out
+
+    def _materials(self):
+        """Matières de la page Filament, avec une température qui permet d'extruder."""
+        temps, out = self.cfg["filament"]["temps"], []
+        for p in self._presets:
+            t = p.get("extruder") or 0
+            if t < self._min_extrude:
+                words = re.split(r"[^A-Z0-9]+", p["name"].upper())
+                t = next((v for k, v in temps.items() if k.upper() in words), 0)
+            if t >= self._min_extrude:
+                out.append({"name": p["name"], "temp": t})
+        return out or [{"name": k, "temp": v} for k, v in temps.items() if v >= self._min_extrude][:3]
+
+    def _fil_heats(self, action):
+        """Vrai si la macro règle elle-même la température de la buse."""
+        return bool(re.search(r"^\s*(M109|M104|TEMPERATURE_WAIT|SET_HEATER_TEMPERATURE)\b",
+                              self._gcodes.get(self._fil_macro(action).upper(), ""), re.M | re.I))
 
     def _got_objects(self, res, err):
         if err:
@@ -270,6 +308,11 @@ class Printer(QObject):
     def _build_structure(self, sub, st):
         ex = st.get("extruder") or {}
         self._step = max(1.0, min(50.0, float(ex.get("max_extrude_only_distance") or 50)))
+        self._min_extrude = float(ex.get("min_extrude_temp") or 170)
+        # texte des macros, tel que Klipper l'a lu, quel que soit le fichier d'origine
+        self._gcodes = {o[12:].upper(): str((st.get(o.lower()) or st.get(o) or {}).get("gcode", ""))
+                        for o in self._objs if o.startswith("gcode_macro ")}
+        self._apply_presets()
         heaters = []
         for o in sub:
             short = o.split(" ", 1)[-1]
@@ -502,6 +545,9 @@ class Printer(QObject):
     thumb = Property(str, lambda self: self._thumb, notify=thumbChanged)
     filament = Property("QVariantMap", lambda self: self._fil, notify=filamentChanged)
     presets = Property("QVariantList", lambda self: self._presets, notify=presetsChanged)
+    materials = Property("QVariantList", _materials, notify=presetsChanged)
+    minExtrude = Property(float, lambda self: self._min_extrude, notify=presetsChanged)
+    macrosHeat = Property(bool, lambda self: self._fil_heats("load") and self._fil_heats("unload"), notify=presetsChanged)
     prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
     log = Property("QVariantList", lambda self: list(self._log), notify=logChanged)
 
@@ -529,6 +575,9 @@ class Printer(QObject):
 
     @Slot("QVariantMap")
     def preset(self, p):
+        if p.get("macro"):
+            self.gcode(p["macro"])
+            return
         for h in self._heaters:
             if h["heater"] and p.get(h["short"]) is not None:
                 self.setTemp(h["short"], float(p[h["short"]]))
@@ -574,6 +623,12 @@ class Printer(QObject):
         if action not in ("load", "unload") or target <= 0 or self._fil["stage"] in ("heat", "move") \
                 or self._s.get("state") == "printing":
             return
+        # pendant une pause, on remettra buse et ventilateur comme avant une fois la macro finie
+        paused = self._s.get("state") == "paused"
+        self._fil_restore = (self._raw.get("extruder", {}).get("target") or 0, self._s.get("fan", 0)) if paused else None
+        if self._fil_heats(action):
+            self._fil_run(action, target)
+            return
         self.setTemp("extruder", target)
         self._set_fil("heat", action=action, target=target)
         self._fil_tick()
@@ -601,14 +656,21 @@ class Printer(QObject):
         # consigne baissée entre-temps : on ne pousse pas dans une buse qui refroidit
         if (o.get("target") or 0) < f["target"] - 2:
             return
-        self._set_fil("move", action=f["action"], target=f["target"])
+        self._fil_run(f["action"], f["target"])
+
+    def _fil_run(self, action, target):
+        self._set_fil("move", action=action, target=target)
 
         def after(_res, err):
             if err:
                 self._error(err)
             if self._fil["stage"] == "move":
-                self._set_fil(*(("idle",) if err else ("done",)), **({} if err else {"action": f["action"]}))
-        if not self.mr.call("printer.gcode.script", {"script": self._fil_script(f["action"])}, after):
+                self._set_fil(*(("idle",) if err else ("done",)), **({} if err else {"action": action}))
+        script = self._fil_script(action)
+        if self._fil_restore and self._fil_macro(action):
+            temp, fan = self._fil_restore
+            script += f"\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET={temp:g}\nM106 S{round(fan * 2.55)}"
+        if not self.mr.call("printer.gcode.script", {"script": script}, after):
             self._set_fil("idle")
 
     def _fil_script(self, action):

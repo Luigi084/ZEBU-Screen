@@ -11,8 +11,8 @@ Item {
     readonly property bool low: !!pr.s.pos && (pr.s.homed || "").indexOf("z") >= 0 && pr.s.pos[2] < 10
     readonly property var mats: {
         var out = [], now = Math.round(start)
-        if (now > 0) out.push({ label: L.tr("Current") + " " + now + "°", value: now })
-        pr.presets.forEach(function (x) { if (x.extruder && x.extruder !== now) out.push({ label: x.name + " " + x.extruder + "°", value: x.extruder }) })
+        if (now >= pr.minExtrude) out.push({ label: L.tr("Current") + " " + now + "°", value: now })
+        pr.materials.forEach(function (x) { if (x.temp !== now) out.push({ label: x.name + " " + x.temp + "°", value: x.temp }) })
         return out.slice(0, 4)
     }
     property real start: 0                  // consigne à l'ouverture : celle du print en pause
@@ -35,7 +35,9 @@ Item {
         id: pick
         visible: !v.working
         y: head.height + 12; width: parent.width; spacing: 12
-        Choice { width: parent.width; keyHeight: 62; size: v.p && v.mats.length > 3 ? 15 : 18
+        Txt { visible: pr.macrosHeat; width: parent.width; height: 62; size: 18; color: app.theme.muted; wrapMode: Text.Wrap; maximumLineCount: 2
+              text: L.tr("Your Klipper macros set the temperature themselves.") }
+        Choice { visible: !pr.macrosHeat; width: parent.width; keyHeight: 62; size: v.p && v.mats.length > 3 ? 15 : 18
                  options: v.mats; value: v.temp; onPicked: function (x) { v.temp = x } }
         Grid {
             id: g
