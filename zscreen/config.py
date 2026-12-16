@@ -27,6 +27,11 @@ DEFAULTS = {
         {"label": "Home all", "icon": "home", "gcode": "G28"},
         {"label": "Motors off", "icon": "engine-off", "gcode": "M84"},
     ],
+    "filament": {
+        "load_macro": "", "unload_macro": "",       # vide : détectée (LOAD_FILAMENT…), sinon séquence intégrée
+        "load_mm": 60, "purge_mm": 30, "unload_mm": 80,
+        "speed": 5, "purge_speed": 3,               # mm/s
+    },
     "hidden_macros": [],
     "extrude_speed": 5,             # mm/s
     "move_speed": 100,              # mm/s en X/Y

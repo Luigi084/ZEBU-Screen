@@ -109,5 +109,17 @@
  "Red carbon": "Carbon Rot",
  "Light green": "Hellgrün",
  "Light": "Hell",
- "Cobalt": "Kobalt"
+ "Cobalt": "Kobalt",
+ "Filament": "Filament",
+ "Current": "Aktuell",
+ "Load": "Laden",
+ "Unload": "Entladen",
+ "Filament loaded.": "Filament geladen.",
+ "Filament released: pull it out.": "Filament gelöst: bitte herausziehen.",
+ "The nozzle is close to the bed: raise it first.": "Die Düse ist nah am Druckbett: zuerst anheben.",
+ "To load, push the filament into the extruder first.": "Zum Laden das Filament zuerst in den Extruder schieben.",
+ "Purge more": "Mehr spülen",
+ "Nozzle heating to %1°": "Düse heizt auf %1°",
+ "Loading filament": "Filament wird geladen",
+ "Unloading filament": "Filament wird entladen"
 }

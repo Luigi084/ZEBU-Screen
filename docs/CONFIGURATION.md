@@ -23,6 +23,7 @@ Only write what you want to change, then run `zebu-screen restart`.
 | `presets` | preheats; every key except `name` is a Klipper heater name |
 | `quick` | up to 6 home buttons; `"confirm": true` asks first; icon names are in `zscreen/icons.py` |
 | `pages` | page order; `{"file": "mine.qml", "label": "Mine", "icon": "grid"}` adds your own from `~/.config/zebu-screen/pages/` |
+| `filament` | Filament page. `load_macro`, `unload_macro`: your macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` and common names are found automatically). Without macros: `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed` |
 | `hidden_macros` | macros to hide, besides those starting with `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | manual speeds, mm/s |
 | `standby_min` | minutes before the clock screen, 0 for never |

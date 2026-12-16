@@ -16,6 +16,8 @@ from .qt import ALPHA8, QImage, QObject, QTimer, QUrl, Property, Signal, Slot
 
 LABELS = {"extruder": "Nozzle", "heater_bed": "Bed", "chamber": "Chamber", "chambre": "Chamber"}
 ICONS = {"extruder": "printer-3d-nozzle", "heater_bed": "radiator"}
+LOAD = ("LOAD_FILAMENT", "FILAMENT_LOAD", "CHARGER_FILAMENT", "CHARGE_FILAMENT", "M701")
+UNLOAD = ("UNLOAD_FILAMENT", "FILAMENT_UNLOAD", "DECHARGER_FILAMENT", "DECHARGE_FILAMENT", "RETIRER_FILAMENT", "M702")
 HIST = 300                           # points d'historique (1 par seconde)
 
 
@@ -75,6 +77,7 @@ class Printer(QObject):
     logChanged = Signal()
     promptChanged = Signal()
     thumbChanged = Signal()
+    filamentChanged = Signal()
     toast = Signal(str, str)         # texte, genre (info | error)
     _thumbReady = Signal(str, str)
 
@@ -92,6 +95,8 @@ class Printer(QObject):
         self._hist = {}
         self._log = deque(maxlen=80)
         self._prompt, self._building = {}, {}
+        self._fil = {"stage": "idle"}
+        self._objs, self._step = [], 50
         self._thumb = ""
         self._last_err = ("", 0.0)
         self._thumbReady.connect(self._set_thumb)
@@ -131,6 +136,7 @@ class Printer(QObject):
         self._raw, self._hist = {}, {}
         self._metafn, self._meta = None, {}
         self._retry.stop()
+        self._set_fil("idle")
         self._close_prompt()
         if conn == "offline":
             self._heaters, self._macros, self._limits = [], [], {}
@@ -207,6 +213,8 @@ class Printer(QObject):
         self.mr.call("printer.objects.query", {"objects": {"configfile": ["settings"]}}, settings)
 
     def _build_structure(self, sub, st):
+        ex = st.get("extruder") or {}
+        self._step = max(1.0, min(50.0, float(ex.get("max_extrude_only_distance") or 50)))
         heaters = []
         for o in sub:
             short = o.split(" ", 1)[-1]
@@ -386,6 +394,7 @@ class Printer(QObject):
             "busy": r.get("idle_timeout", {}).get("state") == "Printing" and not active,
         }
         self.changed.emit()
+        self._fil_tick()
 
     def _got_meta(self, fn, res):
         if fn != self._metafn:
@@ -436,6 +445,7 @@ class Printer(QObject):
     files = Property("QVariantMap", lambda self: self._files, notify=filesChanged)
     folder = Property(str, lambda self: self._dir, notify=filesChanged)
     thumb = Property(str, lambda self: self._thumb, notify=thumbChanged)
+    filament = Property("QVariantMap", lambda self: self._fil, notify=filamentChanged)
     prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
     log = Property("QVariantList", lambda self: list(self._log), notify=logChanged)
 
@@ -482,6 +492,81 @@ class Printer(QObject):
     @Slot(float)
     def extrude(self, dist):
         self._relative(f"M83\nG1 E{dist:g} F{self.cfg['extrude_speed'] * 60:g}")
+
+    # ---- charger et décharger : on chauffe, on attend la température, puis on bouge le filament
+    def _set_fil(self, stage, **kw):
+        new = dict(kw, stage=stage)
+        if new != self._fil:
+            self._fil = new
+            self.filamentChanged.emit()
+
+    def _fil_macro(self, action):
+        own = self.cfg["filament"][f"{action}_macro"]
+        have = {o[12:].upper(): o[12:] for o in self._objs if o.startswith("gcode_macro ")}
+        return own or next((have[n] for n in (LOAD if action == "load" else UNLOAD) if n in have), "")
+
+    @Slot(str, result=str)
+    def filamentMacro(self, action):
+        return self._fil_macro(action)
+
+    @Slot(str, float)
+    def startFilament(self, action, target):
+        if action not in ("load", "unload") or target <= 0 or self._fil["stage"] in ("heat", "move") \
+                or self._s.get("state") == "printing":
+            return
+        self.setTemp("extruder", target)
+        self._set_fil("heat", action=action, target=target)
+        self._fil_tick()
+
+    @Slot()
+    def cancelFilament(self):
+        if self._fil["stage"] == "heat":    # la chauffe reste ; le filament n'a pas encore bougé
+            self._set_fil("idle")
+
+    @Slot()
+    def filamentSeen(self):
+        if self._fil["stage"] == "done":
+            self._set_fil("idle")
+
+    def _fil_tick(self):
+        f = self._fil
+        if f["stage"] not in ("heat", "move"):
+            return
+        if self._s.get("state") in ("printing", "error", "offline", "starting"):
+            self._set_fil("idle")
+            return
+        o = self._raw.get("extruder", {})
+        if f["stage"] != "heat" or (o.get("temperature") or 0) < f["target"] - 2 or not o.get("can_extrude"):
+            return
+        # consigne baissée entre-temps : on ne pousse pas dans une buse qui refroidit
+        if (o.get("target") or 0) < f["target"] - 2:
+            return
+        self._set_fil("move", action=f["action"], target=f["target"])
+
+        def after(_res, err):
+            if err:
+                self._error(err)
+            if self._fil["stage"] == "move":
+                self._set_fil(*(("idle",) if err else ("done",)), **({} if err else {"action": f["action"]}))
+        if not self.mr.call("printer.gcode.script", {"script": self._fil_script(f["action"])}, after):
+            self._set_fil("idle")
+
+    def _fil_script(self, action):
+        macro, c = self._fil_macro(action), self.cfg["filament"]
+        if macro:
+            return macro
+
+        def feed(mm, speed):                # Klipper limite la longueur d'un mouvement d'extrudeur seul
+            out, left = [], abs(mm)
+            while left > 0.01:
+                d = min(left, self._step)
+                out.append(f"G1 E{d if mm > 0 else -d:g} F{speed * 60:g}")
+                left -= d
+            return out
+        moves = feed(c["load_mm"], c["speed"]) + feed(c["purge_mm"], c["purge_speed"]) if action == "load" else \
+            feed(8, c["purge_speed"]) + feed(-c["unload_mm"], c["speed"] * 2)   # petite purge : évite le bouchon
+        return "\n".join(["SAVE_GCODE_STATE NAME=_zebu_filament", "M83", *moves, "M400",
+                          "RESTORE_GCODE_STATE NAME=_zebu_filament"])
 
     @Slot(float)
     def babystep(self, d):

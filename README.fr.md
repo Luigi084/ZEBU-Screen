@@ -13,6 +13,7 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - Six langues : français, anglais, allemand, espagnol, italien, portugais.
 - Un thème = un fichier de quatre lignes : [créer un thème](docs/THEMES.fr.md).
 - Pages, boutons et préchauffages au choix : [réglages](docs/CONFIGURATION.fr.md).
+- Chargement et déchargement du filament, buse chauffée d'abord.
 - Fenêtres `action:prompt` des macros.
 
 ## Installer

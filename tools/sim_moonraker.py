@@ -154,6 +154,12 @@ class Sim:
             elif c == "G91":
                 rel = True
             elif c == "G1":
+                if "E" in num:
+                    if HEATERS["extruder"][0] < 170:
+                        raise ValueError("Extrude below minimum temp")
+                    if abs(num["E"]) > 50:
+                        raise ValueError("Extrude only move too long")
+                    await asyncio.sleep(abs(num["E"]) / num["F"] * 6)
                 for i, a in enumerate("XYZ"):
                     if a in num:
                         v = self.pos[i] + num[a] if rel else num[a]
@@ -201,6 +207,7 @@ class Sim:
             return {"objects": list(self.status()) + ["gcode_macro " + x for x in MACROS]}
         if m == "printer.objects.query":
             st = {k: {"max_temp": h[2]} for k, h in HEATERS.items()}
+            st["extruder"]["max_extrude_only_distance"] = 50.0
             st.update({"gcode_macro " + k.lower(): {"description": v or "G-Code macro"} for k, v in MACROS.items()})
             return {"status": {"configfile": {"settings": st}}}
         if m == "printer.objects.subscribe":
@@ -284,8 +291,11 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=7125)
     ap.add_argument("--state", default="standby")
+    ap.add_argument("--no-filament-macros", action="store_true")
     ap.add_argument("--at", type=float, default=0.37)
     a = ap.parse_args()
+    if a.no_filament_macros:
+        del MACROS["CHARGER_FILAMENT"], MACROS["RETIRER_FILAMENT"]
     sim = Sim(a)
     async with serve(sim.client, "0.0.0.0", a.port, process_request=sim.http):
         print(f"Fausse imprimante sur ws://127.0.0.1:{a.port}", flush=True)

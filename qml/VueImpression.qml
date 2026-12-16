@@ -7,7 +7,7 @@ Item {
     readonly property var s: pr.s
     readonly property var temps: pr.heaters.slice(0, 3)
     property bool tuning: false
-    onSChanged: if (!s.active) tuning = false
+    onSChanged: if (s.state !== "printing") tuning = false
 
     Stage {
         id: stage
@@ -103,7 +103,9 @@ Item {
             Btn { visible: !!v.s.active; width: keys.kw; height: 64; kind: "accent"
                   icon: v.s.state === "paused" ? "play" : "pause"; label: v.s.state === "paused" ? L.tr("Resume") : L.tr("Pause")
                   onClicked: v.s.state === "paused" ? pr.resume() : pr.pause() }
-            Btn { visible: !!v.s.active; width: keys.kw; height: 64; icon: "tune-variant"; label: L.tr("Adjust"); on: v.tuning; onClicked: v.tuning = !v.tuning }
+            Btn { visible: !!v.s.active; width: keys.kw; height: 64; icon: v.s.state === "paused" ? "swap-horizontal" : "tune-variant"
+                  label: v.s.state === "paused" ? L.tr("Filament") : L.tr("Adjust"); on: v.tuning && v.s.state !== "paused"
+                  onClicked: v.s.state === "paused" ? ui.filament = true : v.tuning = !v.tuning }
             Btn { visible: !!v.s.active; width: keys.kw; height: 64; icon: "stop"; label: L.tr("Cancel")
                   onClicked: ui.confirm(L.tr("Cancel the print?"), L.tr("%1 will stop at %2 %. It cannot be resumed.", v.s.file, Math.floor(v.s.progress * 100)), L.tr("Cancel the print"), function () { pr.cancel() }, true) }
             Btn { visible: !v.s.active; width: (keys.width - 10) / 2; height: 64; icon: "check"; label: L.tr("Done"); kind: "accent"; onClicked: pr.clearJob() }

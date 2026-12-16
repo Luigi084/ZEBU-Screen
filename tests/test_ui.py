@@ -23,8 +23,9 @@ else:
     LEFT, NOMOD = Qt.LeftButton, Qt.NoModifier
 
 PORT = 7299
+NOMAC = "nomacro" in sys.argv
 SHOT = os.environ.get("SHOTS")
-sim = subprocess.Popen([os.environ.get("SIM_PY", sys.executable), os.path.join(A.HERE, "tools", "sim_moonraker.py"), "--port", str(PORT)],
+sim = subprocess.Popen([os.environ.get("SIM_PY", sys.executable), os.path.join(A.HERE, "tools", "sim_moonraker.py"), "--port", str(PORT)] + (["--no-filament-macros"] if NOMAC else []),
                        stdout=subprocess.PIPE, text=True)
 sim.stdout.readline()
 probe = websocket.create_connection(f"ws://127.0.0.1:{PORT}/websocket")
@@ -74,8 +75,9 @@ def check(what, ok):
 
 
 check.bad = 0
-rot = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-size = tuple(int(x) for x in sys.argv[2].split("x")) if len(sys.argv) > 2 else (800, 480)
+args = [a for a in sys.argv[1:] if a != "nomacro"]
+rot = int(args[0]) if args else 0
+size = tuple(int(x) for x in args[1].split("x")) if len(args) > 1 else (800, 480)
 q, pr, ui, v = build(size, PORT, "carbone-vert", rot, lang="")
 QTest.qWait(2500)
 print(f"Qt{A.QT}, {size[0]}x{size[1]}, rotation {rot}")
@@ -85,7 +87,7 @@ try:
     check("premier lancement : langue demandée puis appliquée", ui.language == "fr" and not ui.askLanguage
           and pr.heaters[0]["label"] == "Buse" and bool(find(v, "Réglages")))
     check("connexion, imprimante prête", st()["state"] == "standby")
-    check("macros internes cachées", all(not m["name"].startswith("_") for m in pr.macros) and len(pr.macros) == 8)
+    check("macros internes cachées", all(not m["name"].startswith("_") for m in pr.macros) and len(pr.macros) == (6 if NOMAC else 8))
 
     QTest.mousePress(v, LEFT, NOMOD, at(find(v, "Origines")))
     QTest.qWait(150)
@@ -129,6 +131,38 @@ try:
     check("sa touche lance la suite et la ferme", "SCAN_PLATEAU" in rpc("sim.history") and not pr.prompt)
 
     tap(v, "Accueil")
+    tap(v, "Filament", wait=500)
+    shot(v, f"filament_{rot}")
+    tap(v, "PETG 230°")
+    tap(v, "Charger", wait=600)
+    shot(v, f"filament_chauffe_{rot}")
+    check("charger : la buse chauffe d'abord", pr.filament["stage"] == "heat" and "G1 E" not in " ".join(rpc("sim.history")))
+    tap(v, "Annuler", wait=500)
+    QTest.qWait(1500)
+    check("annuler pendant la chauffe : rien ne bouge", pr.filament["stage"] == "idle")
+    tap(v, "Charger", wait=300)
+    for _ in range(150):
+        if pr.filament["stage"] == "done":
+            break
+        QTest.qWait(200)
+    h = rpc("sim.history")
+    if NOMAC:
+        e = [x for x in h if x.startswith("G1 E")]
+        check("chargement intégré : 60 mm puis 30 mm, par 50 au plus", e == ["G1 E50 F300", "G1 E10 F300", "G1 E30 F180"])
+    else:
+        check("votre macro de chargement est utilisée", "CHARGER_FILAMENT" in h and not any(x.startswith("G1 E") for x in h))
+    check("fin annoncée", pr.filament == {"stage": "done", "action": "load"})
+    shot(v, f"filament_fini_{rot}")
+    tap(v, "Purger encore", wait=800)
+    check("purger encore", "G1 E20 F300" in rpc("sim.history"))
+    tap(v, "Décharger", wait=300)
+    for _ in range(80):
+        if pr.filament == {"stage": "done", "action": "unload"}:
+            break
+        QTest.qWait(200)
+    h = rpc("sim.history")
+    check("déchargement", ("G1 E-30 F600" in h) if NOMAC else "RETIRER_FILAMENT" in h)
+    tap(v, "Retour")
     tap(v, "Imprimer")
     pr.start("Vase_torsade_PETG_0.2.gcode")
     tap(v, "Accueil", wait=1800)
@@ -143,6 +177,9 @@ try:
     shot(v, f"ajuster_{rot}")
     tap(v, "Pause", wait=800)
     check("pause", st()["state"] == "paused")
+    tap(v, "Filament", wait=500)
+    check("changement de filament en pause, à la température du print", bool(find(v, "Actuelle 230°")))
+    tap(v, "Retour", wait=500)
     tap(v, "Reprendre", wait=800)
     tap(v, "Annuler")
     shot(v, f"annuler_{rot}")

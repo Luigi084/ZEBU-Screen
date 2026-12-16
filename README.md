@@ -13,6 +13,7 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 - Six languages: English, French, German, Spanish, Italian, Portuguese.
 - A theme is a four-line file: [make a theme](docs/THEMES.md).
 - Choose your pages, buttons and preheats: [settings](docs/CONFIGURATION.md).
+- Filament loading and unloading, nozzle heated first.
 - Macro `action:prompt` windows.
 
 ## Install

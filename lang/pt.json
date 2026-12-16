@@ -109,5 +109,17 @@
  "Red carbon": "Carbono vermelho",
  "Light green": "Verde claro",
  "Light": "Claro",
- "Cobalt": "Cobalto"
+ "Cobalt": "Cobalto",
+ "Filament": "Filamento",
+ "Current": "Atual",
+ "Load": "Carregar",
+ "Unload": "Descarregar",
+ "Filament loaded.": "Filamento carregado.",
+ "Filament released: pull it out.": "Filamento solto: retire-o.",
+ "The nozzle is close to the bed: raise it first.": "O bico está perto da mesa: afaste-o primeiro.",
+ "To load, push the filament into the extruder first.": "Para carregar, introduza primeiro o filamento no extrusor.",
+ "Purge more": "Purgar mais",
+ "Nozzle heating to %1°": "Bico a aquecer a %1°",
+ "Loading filament": "A carregar filamento",
+ "Unloading filament": "A descarregar filamento"
 }

@@ -49,8 +49,10 @@ Item {
         spacing: 10
         readonly property var items: app.quick.slice(0, 6)
         readonly property real kh: Math.min(190, (height - 10 * Math.ceil(items.length / 2)) / (1 + Math.ceil(items.length / 2)))
-        Btn { width: q.width; height: q.kh; kind: "accent"; icon: "printer-3d-nozzle"; iconSize: 46; label: L.tr("Print"); size: 26
+        Btn { width: Math.floor((q.width - 10) / 2); height: q.kh; kind: "accent"; vertical: q.kh > 84; icon: "printer-3d-nozzle"; iconSize: 50; label: L.tr("Print"); size: 22
               onClicked: ui.go("files") }
+        Btn { width: Math.floor((q.width - 10) / 2); height: q.kh; vertical: q.kh > 84; icon: "swap-horizontal"; iconSize: 50; label: L.tr("Filament"); size: 22
+              onClicked: ui.filament = true }
         Repeater { model: q.items
             Btn { // une touche seule sur sa ligne prend toute la largeur
                   width: index === q.items.length - 1 && index % 2 === 0 ? q.width : Math.floor((q.width - 10) / 2)

@@ -20,6 +20,7 @@ Rectangle {
         property var keypadFor: null
         property var ask: null
         property bool asleep: false
+        property bool filament: false       // page Filament ouverte depuis l'accueil
         width: win.vw / u
         height: win.vh / u
         anchors.centerIn: parent
@@ -104,7 +105,7 @@ Rectangle {
                         vertical: true; icon: modelData.icon; label: L.tr(modelData.label)
                         size: 13; iconSize: 25
                         on: ui.page === index
-                        onClicked: ui.page = index
+                        onClicked: { if (pr.filament.stage !== "move") { pr.cancelFilament(); ui.filament = false } ui.page = index }
                     }
                 }
             }
@@ -213,7 +214,7 @@ Rectangle {
             MouseArea { anchors.fill: parent; onClicked: { ui.asleep = false; ui.dirty() } }
         }
         // réveil dès que l'état change (fin d'impression, pause, erreur, question d'une macro)
-        onStateLabelChanged: { asleep = false; dirty(); if (!usable) { keypadFor = null; ask = null } }
+        onStateLabelChanged: { asleep = false; dirty(); if (s.state === "printing") filament = false; if (!usable) { keypadFor = null; ask = null } }
         Connections { target: pr; function onPromptChanged() { ui.asleep = false; ui.dirty() } }
     }
 }
