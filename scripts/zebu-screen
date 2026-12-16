@@ -16,7 +16,7 @@ case "$1" in
     sudo systemctl disable "$ZS" 2>/dev/null; sudo systemctl stop "$ZS"
     has_ks && sudo systemctl enable "$KS" && sync && sudo systemctl start "$KS" &&
     m "KlipperScreen est de retour." "KlipperScreen is back." ;;
-  relancer|restart) sudo systemctl restart "$ZS" ;;
+  relancer|restart) sudo systemctl restart "$ZS" || { sleep 3; sudo systemctl reset-failed "$ZS"; sudo systemctl start "$ZS"; } ;;
   journal|log) journalctl -u "$ZS" -n 60 --no-pager ;;
   etat|status) for s in $ZS $KS; do echo "$s: $(systemctl is-active $s), $(systemctl is-enabled $s 2>/dev/null)"; done ;;
   *) m "Usage : zebu-screen essai | garder | retour | relancer | journal | etat" \

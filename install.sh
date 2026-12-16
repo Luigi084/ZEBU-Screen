@@ -93,7 +93,9 @@ RestartSec=3
 User=$ME
 $GROUPS_LINE
 WorkingDirectory=$DIR
-ExecStart=/usr/bin/xinit $DIR/scripts/run.sh
+# « - » : xinit signale toujours une erreur quand on l'arrête ; sans lui, un simple redémarrage du service
+# passerait pour un plantage et rendrait l'écran à KlipperScreen
+ExecStart=-/usr/bin/xinit $DIR/scripts/run.sh
 ExecStartPost=-+/usr/bin/chvt 7
 UtmpIdentifier=tty7
 UtmpMode=user
