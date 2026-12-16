@@ -31,6 +31,7 @@ Item {
         height: v.p ? Math.min(v.height - info.height - 12, v.width * 1.15) : v.height - y
         source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0
         live: v.s.state !== "complete"
+        flowing: v.s.state === "printing" && !ui.asleep && !ui.camera; zoom: ui.u
     }
     Graph {                                 // écrans très hauts : la place libre montre les températures
         visible: v.p && v.height - info.y - info.height > 240

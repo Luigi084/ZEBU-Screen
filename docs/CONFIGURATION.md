@@ -24,12 +24,12 @@ Only write what you want to change, then run `zebu-screen restart`.
 | `quick` | up to 6 home buttons; `"confirm": true` asks first; icon names are in `zscreen/icons.py` |
 | `pages` | page order; `{"file": "mine.qml", "label": "Mine", "icon": "grid"}` adds your own from `~/.config/zebu-screen/pages/` |
 | `filament` | Filament page. `load_macro`, `unload_macro`: your macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` and common names are found automatically). Without macros: `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps`: loading temperature per material, when the preheat is too cold to extrude |
-| `camera` | `{"name": "", "print": true, "fps": 10}`: camera shown, visible or not while printing, images per second. Can be set on screen. Cameras come from Moonraker (the ones in Fluidd and Mainsail), rotation included. For any other, add `"camera": "http://…"` to the machine in `printers`: MJPEG stream or JPEG image |
+| `camera` | `{"name": "", "print": false, "fps": 10}`: camera shown, visible or not while printing, images per second. Can be set on screen. Cameras come from Moonraker (the ones in Fluidd and Mainsail), rotation included. For any other, add `"camera": "http://…"` to the machine in `printers`: MJPEG stream or JPEG image |
 | `mesh_gcode` | bed measuring command, such as one of your macros. Empty: `BED_MESH_CALIBRATE`, with `METHOD=scan` for an Eddy probe |
 | `move_macros` | macros added to the Move page when the machine has them (2 at most). Default: `CHANGE_PEI` and variants |
 | `hidden_macros` | macros to hide, besides those starting with `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | manual speeds, mm/s |
-| `standby_min` | minutes before the clock screen, 0 for never. `standby_printing`: `false` keeps the screen on during a print. Also set on screen |
+| `standby_min` | minutes before the clock screen, 0 for never. `standby_printing`: `false` keeps the screen on during a print. `standby_stars`: `false` for the clock only, without the stars. Also set on screen |
 | `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
 
 ## Translating

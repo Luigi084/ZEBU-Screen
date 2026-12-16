@@ -213,5 +213,8 @@
  "3D part": "Pezzo in 3D",
  "Images per second": "Immagini al secondo",
  "Saved and written to disk.": "Salvato e scritto su disco.",
- "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "Klipper scrive i nuovi valori nella configurazione e si riavvia. Non togliere corrente prima del messaggio «Salvato»."
+ "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "Klipper scrive i nuovi valori nella configurazione e si riavvia. Non togliere corrente prima del messaggio «Salvato».",
+ "On standby": "In standby",
+ "Starry sky": "Cielo stellato",
+ "Clock only": "Solo l'ora"
 }

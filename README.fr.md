@@ -9,7 +9,8 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 
 *Captures faites avec l'imprimante et la caméra simulées de `tools/`.*
 
-- La pièce se remplit à l'écran, couche par couche.
+- La pièce se remplit à l'écran, couche par couche, comme de l'eau.
+- Veille : un ciel étoilé qui tourne autour de l'heure.
 - De vrais boutons en relief, qui s'enfoncent.
 - Paysage, portrait, rotation intégrée, du 480x320 au 1920x480.
 - Six langues : français, anglais, allemand, espagnol, italien, portugais.

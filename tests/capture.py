@@ -34,7 +34,7 @@ def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
     cfg.data["language"] = lang
     A.i18n.use(lang)
     cfg.data["night"]["enabled"] = night
-    cfg.set = lambda k, v: cfg.data.__setitem__(k, v)
+    cfg.set = lambda k, v: (cfg.user.__setitem__(k, v), cfg.data.__setitem__(k, v))     # comme la vraie, sans fichier
     qInstallMessageHandler(_log)
     q = QGuiApplication(sys.argv[:1])
     for f in os.listdir(os.path.join(A.HERE, "assets")):
@@ -51,6 +51,7 @@ def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
     ui.net = Wifi()
     ui.cal = A.Calibration(pr)
     A.camera.register()
+    A.scenery.register()
     ui.cam = A.camera.Camera(cfg, pr)
     ui.languageChanged.connect(ui.cam.changed)
     v.rootContext().setContextProperty("cam", ui.cam)

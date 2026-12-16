@@ -213,5 +213,8 @@
  "3D part": "3D-Teil",
  "Images per second": "Bilder pro Sekunde",
  "Saved and written to disk.": "Gespeichert und auf den Datenträger geschrieben.",
- "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "Klipper schreibt die neuen Werte in seine Konfiguration und startet dann neu. Schalten Sie den Strom nicht vor der Meldung „Gespeichert“ ab."
+ "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "Klipper schreibt die neuen Werte in seine Konfiguration und startet dann neu. Schalten Sie den Strom nicht vor der Meldung „Gespeichert“ ab.",
+ "On standby": "Im Standby",
+ "Starry sky": "Sternenhimmel",
+ "Clock only": "Nur Uhrzeit"
 }

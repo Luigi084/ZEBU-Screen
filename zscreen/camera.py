@@ -236,7 +236,8 @@ class Camera(QObject):
         return self.cfg.data["camera"].get(k, default)
 
     def _set(self, k, v):
-        self.cfg.set("camera", dict(self.cfg.data["camera"], **{k: v}))
+        # n'écrit que ce qui a été choisi : le reste suit les valeurs par défaut
+        self.cfg.set("camera", dict(self.cfg.user.get("camera") or {}, **{k: v}))
 
     # ------------------------------------------------------------ liste
     def _on_list(self, rows):
@@ -367,7 +368,7 @@ class Camera(QObject):
     current = Property(int, lambda self: self._cur, notify=changed)
     live = Property(bool, lambda self: self.state == "live", notify=changed)
     message = Property(str, _message, notify=changed)
-    inPrint = Property(bool, lambda self: bool(self._opt("print", True)), notify=changed)
+    inPrint = Property(bool, lambda self: bool(self._opt("print", False)), notify=changed)
     rate = Property(int, lambda self: int(self.fps), notify=changed)
     summary = Property(str, lambda self: ", ".join(self._names()) or tr("None found"), notify=changed)
 

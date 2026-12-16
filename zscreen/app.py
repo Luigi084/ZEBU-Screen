@@ -6,7 +6,7 @@ import sys
 from datetime import datetime
 
 from . import APP_NAME, VERSION, i18n
-from . import camera
+from . import camera, scenery
 from .calibration import Calibration
 from .config import HERE, USER_DIR, Config, load_themes
 from .icons import ICONS
@@ -105,6 +105,7 @@ class App(QObject):
     night = Property(bool, _night, notify=tick)
     standbyMin = Property(float, lambda self: float(self.cfg.data["standby_min"]), notify=changed)
     standbyPrinting = Property(bool, lambda self: bool(self.cfg.data["standby_printing"]), notify=changed)
+    standbyStars = Property(bool, lambda self: bool(self.cfg.data["standby_stars"]), notify=changed)
     clock = Property(str, lambda self: self._now.strftime("%H:%M"), notify=tick)
     version = Property(str, lambda self: f"{APP_NAME} {VERSION}", constant=True)
     configPath = Property(str, lambda self: self.cfg.path, constant=True)
@@ -134,6 +135,11 @@ class App(QObject):
     @Slot(bool)
     def setStandbyPrinting(self, on):
         self.cfg.set("standby_printing", on)
+        self.changed.emit()
+
+    @Slot(bool)
+    def setStandbyStars(self, on):
+        self.cfg.set("standby_stars", on)
         self.changed.emit()
 
     @Slot(bool)
@@ -180,6 +186,7 @@ def main():
     upd = Updater(cfg, printer)
     upd.restart.connect(qapp.quit)      # systemd relance aussitôt la nouvelle version
     camera.register()
+    scenery.register()
     view = QQuickView()
     view.setTitle(APP_NAME)
     view.engine().addImportPath(os.path.join(HERE, "qml"))

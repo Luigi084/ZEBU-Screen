@@ -9,7 +9,8 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 
 *Screenshots taken with the simulated printer and camera in `tools/`.*
 
-- The part fills up on screen, layer by layer.
+- The part fills up on screen, layer by layer, like water.
+- Standby: a starry sky turning around the clock.
 - Real raised buttons that press down.
 - Landscape, portrait, built-in rotation, from 480x320 to 1920x480.
 - Six languages: English, French, German, Spanish, Italian, Portuguese.

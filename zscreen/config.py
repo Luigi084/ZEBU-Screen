@@ -39,7 +39,7 @@ DEFAULTS = {
     # macros affichées dans la page Déplacer quand la machine les possède (2 au plus)
     "move_macros": ["CHANGEMENT_PEI", "CHANGER_PEI", "CHANGE_PEI", "PEI_CHANGE"],
     # caméra : celle affichée (nom dans Fluidd), montrée pendant l'impression, images par seconde
-    "camera": {"name": "", "print": True, "fps": 10},
+    "camera": {"name": "", "print": False, "fps": 10},
     "hidden_macros": [],
     "extrude_speed": 5,             # mm/s
     "move_speed": 100,              # mm/s en X/Y
@@ -47,6 +47,7 @@ DEFAULTS = {
     "auto_update": True,            # mise à jour depuis GitHub, machine libre
     "standby_printing": True,       # veille permise aussi pendant une impression
     "standby_min": 10,              # écran de veille après N minutes (0 = jamais)
+    "standby_stars": True,          # ciel étoilé autour de l'heure ; false : l'heure seule
     "night": {"enabled": True, "start": "23:00", "end": "08:00", "level": 0.4},
 }
 

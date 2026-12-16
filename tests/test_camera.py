@@ -101,6 +101,9 @@ def shot(n):
 
 
 try:
+    QTest.qWait(3000)
+    check("par défaut : la pièce 3D, et aucun flux ouvert", not cam.inPrint and not views() and not server()["hits"])
+    tap("video", "icon")                    # bouton de la page, le dernier des deux
     check("impression : l'image arrive", until(lambda: cam.live))
     QTest.qWait(500)
     shot("impression")
@@ -157,6 +160,7 @@ try:
     shot("format")
 
     server(mode="two")
+    until(lambda: cam.live)
     item.setProperty("asleep", True)
     QTest.qWait(2500)
     check("en veille : le flux est coupé", server()["open"] == 0)

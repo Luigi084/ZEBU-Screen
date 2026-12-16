@@ -34,12 +34,12 @@ Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
 | `quick` | Jusqu'à 6 boutons d'accueil : texte, icône (noms dans `zscreen/icons.py`), G-code, `confirm` pour demander avant |
 | `pages` | Ordre et choix des pages. `{"file": "ma_page.qml", "label": "Ma page", "icon": "grid"}` ajoute la sienne, à placer dans `~/.config/zebu-screen/pages/` |
 | `filament` | Page Filament. `load_macro` et `unload_macro` : vos macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` et noms courants détectés seuls). Sans macro : `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps` : température de chargement par matière, si le préchauffage est trop froid pour extruder |
-| `camera` | `{"name": "", "print": true, "fps": 10}` : caméra affichée, visible ou non pendant l'impression, images par seconde. Réglable à l'écran. Les caméras viennent de Moonraker (celles de Fluidd et Mainsail), avec leur rotation. Pour une autre, ajouter `"camera": "http://…"` à la machine dans `printers` : flux MJPEG ou image JPEG |
+| `camera` | `{"name": "", "print": false, "fps": 10}` : caméra affichée, visible ou non pendant l'impression, images par seconde. Réglable à l'écran. Les caméras viennent de Moonraker (celles de Fluidd et Mainsail), avec leur rotation. Pour une autre, ajouter `"camera": "http://…"` à la machine dans `printers` : flux MJPEG ou image JPEG |
 | `mesh_gcode` | Commande de mesure du plateau, par exemple une de vos macros. Vide : `BED_MESH_CALIBRATE`, avec `METHOD=scan` pour une sonde Eddy |
 | `move_macros` | Macros ajoutées dans Déplacer si la machine les possède (2 au plus). Par défaut : `CHANGEMENT_PEI` et ses variantes |
 | `hidden_macros` | Macros à masquer, en plus de celles qui commencent par `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | Vitesses des déplacements manuels, en mm/s |
-| `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais. `standby_printing` : `false` pour garder l'écran allumé pendant une impression. Réglable à l'écran |
+| `standby_min` | Minutes avant l'écran de veille (horloge), 0 pour jamais. `standby_printing` : `false` pour garder l'écran allumé pendant une impression. `standby_stars` : `false` pour l'heure seule, sans les étoiles. Réglable à l'écran |
 | `night` | `{"enabled": true, "start": "23:00", "end": "08:00", "level": 0.4}` |
 
 ## Page personnelle

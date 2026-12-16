@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import ZebuScenery 1.0
 import Zebu 1.0
 
 Rectangle {
@@ -230,8 +231,13 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent; color: "black"; visible: ui.asleep
-            Num { id: big; anchors.centerIn: parent; text: app.clock; size: 120; color: "#8a8f92" }
-            Txt { anchors.top: big.bottom; anchors.horizontalCenter: parent.horizontalCenter; size: 22; color: "#6d7376"
+            property int age: 0             // l'heure dérive de quelques pixels : rien ne reste imprimé sur la dalle
+            Timer { interval: 2000; repeat: true; running: ui.asleep; onTriggered: parent.age += 2 }
+            Sky { width: Math.round(parent.width * ui.u); height: Math.round(parent.height * ui.u); scale: 1 / ui.u; transformOrigin: Item.TopLeft; zoom: ui.u
+                  visible: app.standbyStars; running: ui.asleep && app.standbyStars; level: app.night ? 0.55 : 1 }
+            Num { id: big; anchors.centerIn: parent; anchors.horizontalCenterOffset: Math.round(16 * Math.sin(parent.age / 110)); anchors.verticalCenterOffset: Math.round(-14 + 12 * Math.sin(parent.age / 70))
+                  text: app.clock; size: 120; color: "#8a8f92" }
+            Txt { anchors.top: big.bottom; anchors.horizontalCenter: big.horizontalCenter; size: 22; color: "#6d7376"
                   text: ui.s.active ? L.tr("%1 %, done around %2", Math.floor(ui.s.progress * 100), ui.s.eta) : ui.stateLabel }
             MouseArea { anchors.fill: parent; onClicked: { ui.asleep = false; ui.dirty() } }
         }

@@ -27,13 +27,20 @@ Flickable {
                      value: app.standbyPrinting; onPicked: function (x) { app.setStandbyPrinting(x) } }
         }
         Column {
+            width: f.half; spacing: 6; opacity: app.standbyMin > 0 ? 1 : 0.4
+            Txt { text: L.tr("On standby"); size: 18 }
+            Choice { width: parent.width; keyHeight: 60; size: 17; enabled: app.standbyMin > 0
+                     options: [{ label: L.tr("Starry sky"), value: true }, { label: L.tr("Clock only"), value: false }]
+                     value: app.standbyStars; onPicked: function (x) { app.setStandbyStars(x) } }
+        }
+        Column {
             width: f.half; spacing: 6
             Txt { text: L.tr("Night mode, %1 to %2", app.nightStart, app.nightEnd); size: 18 }
             Choice { width: parent.width; keyHeight: 60; size: 17; options: [{ label: L.tr("Automatic"), value: true }, { label: L.tr("Never"), value: false }]
                      value: app.nightEnabled; onPicked: function (x) { app.setNight(x) } }
         }
         Column {
-            width: g.width; spacing: 6
+            width: f.half; spacing: 6
             Txt { text: L.tr("Screen rotation"); size: 18 }
             Choice { width: parent.width; keyHeight: 60; size: 17; options: [0, 90, 180, 270].map(function (n) { return { label: n + "°", value: n } })
                      value: app.rotation; onPicked: function (x) { app.setRotation(x) } }
