@@ -30,7 +30,7 @@ Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
 | `language` | `fr`, `en`, `de`, `es`, `it` ou `pt` ; demandée au premier lancement |
 | `auto_update` | `true` : mise à jour seule, machine libre et écran non touché depuis 5 min. `false` : bouton dans Réglages |
 | `rotation` | 0, 90, 180 ou 270 : image **et** tactile tournent ensemble. Laisser 0 si le système tourne déjà l'écran |
-| `presets` | Préchauffages. Chaque clé autre que `name` est le nom Klipper d'une chauffe |
+| `presets` | Préchauffages. Inutile si vous en avez dans Fluidd ou Mainsail : ils sont repris tout seuls. Ceux écrits ici passent avant. Chaque clé autre que `name` est le nom Klipper d'une chauffe |
 | `quick` | Jusqu'à 6 boutons d'accueil : texte, icône (noms dans `zscreen/icons.py`), G-code, `confirm` pour demander avant |
 | `pages` | Ordre et choix des pages. `{"file": "ma_page.qml", "label": "Ma page", "icon": "grid"}` ajoute la sienne, à placer dans `~/.config/zebu-screen/pages/` |
 | `filament` | Page Filament. `load_macro` et `unload_macro` : vos macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` et noms courants détectés seuls). Sans macro : `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed` |

@@ -63,6 +63,9 @@ MACROS = {"PRINT_START": "Prépare l'impression", "PRINT_END": "", "CHANGER_PEI"
           "SCAN_PLATEAU": "Relève le maillage du plateau", "_INTERNE": ""}
 
 
+WEB = ""
+
+
 class Sim:
     def __init__(self, a):
         self.clients, self.subs = set(), {}
@@ -212,6 +215,16 @@ class Sim:
             return {"status": {"configfile": {"settings": st}}}
         if m == "printer.objects.subscribe":
             return {"status": self.status()}
+        if m == "server.database.get_item":
+            h = lambda v, on=True: {"value": v, "type": "heater", "active": on, "bool": on}
+            if p["namespace"] == WEB == "fluidd" and p["key"] == "uiSettings.dashboard.tempPresets":
+                return {"value": [{"id": "a", "name": "PETG maison", "gcode": "M106 S0",
+                                   "values": {"extruder": h(190), "heater_bed": h(70), "chambre": h(50, False)}},
+                                  {"id": "b", "name": "ABS", "values": {"extruder": h(240), "heater_bed": h(98)}}]}
+            if p["namespace"] == WEB == "mainsail" and p["key"] == "presets.presets":
+                return {"value": {"u1": {"name": "ASA", "gcode": "",
+                                         "values": {"extruder": h("250"), "heater_generic chambre": h(55)}}}}
+            raise ValueError("Key not found")
         if m == "server.temperature_store":
             out = {}
             for k, h in HEATERS.items():
@@ -292,8 +305,11 @@ async def main():
     ap.add_argument("--port", type=int, default=7125)
     ap.add_argument("--state", default="standby")
     ap.add_argument("--no-filament-macros", action="store_true")
+    ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")
     ap.add_argument("--at", type=float, default=0.37)
     a = ap.parse_args()
+    global WEB
+    WEB = a.web
     if a.no_filament_macros:
         del MACROS["CHARGER_FILAMENT"], MACROS["RETIRER_FILAMENT"]
     sim = Sim(a)

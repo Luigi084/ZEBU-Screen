@@ -12,7 +12,7 @@ Item {
     readonly property var mats: {
         var out = [], now = Math.round(start)
         if (now > 0) out.push({ label: L.tr("Current") + " " + now + "°", value: now })
-        app.presets.forEach(function (x) { if (x.extruder && x.extruder !== now) out.push({ label: x.name + " " + x.extruder + "°", value: x.extruder }) })
+        pr.presets.forEach(function (x) { if (x.extruder && x.extruder !== now) out.push({ label: x.name + " " + x.extruder + "°", value: x.extruder }) })
         return out.slice(0, 4)
     }
     property real start: 0                  // consigne à l'ouverture : celle du print en pause

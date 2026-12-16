@@ -86,7 +86,6 @@ class App(QObject):
     themes = Property("QVariantList", lambda self: list(self._themes.values()), constant=True)
     icons = Property("QVariantMap", lambda self: ICONS, constant=True)
     pages = Property("QVariantList", _pages, constant=True)
-    presets = Property("QVariantList", lambda self: self.cfg.data["presets"], constant=True)
     quick = Property("QVariantList", lambda self: self.cfg.data["quick"], constant=True)
     logo = Property(str, _logo, constant=True)
     printers = Property("QVariantList", lambda self: self.cfg.data["printers"], constant=True)
@@ -162,7 +161,7 @@ def main():
     if cfg.data["hide_cursor"] and not a.size:
         qapp.setOverrideCursor(BLANK_CURSOR)
 
-    printer = Printer(cfg.data)
+    printer = Printer(cfg.data, own_presets="presets" in cfg.user)
     ui = App(cfg, printer, a.night)
     upd = Updater(cfg, printer)
     upd.restart.connect(qapp.quit)      # systemd relance aussitôt la nouvelle version

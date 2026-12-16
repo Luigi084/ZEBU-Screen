@@ -30,8 +30,8 @@ Item {
             id: pre
             anchors.bottom: parent.bottom
             width: a.width; spacing: 8
-            readonly property int n: app.presets.slice(0, 4).length + 1
-            Repeater { model: app.presets.slice(0, 4)
+            readonly property int n: pr.presets.slice(0, 4).length + 1
+            Repeater { model: pr.presets.slice(0, 4)
                 Btn { width: (pre.width - 8 * (pre.n - 1)) / pre.n; height: 60; label: modelData.name; onClicked: pr.preset(modelData) } }
             Btn { width: (pre.width - 8 * (pre.n - 1)) / pre.n; height: 60; label: L.tr("Off"); onClicked: pr.cooldown() }
         }

@@ -18,6 +18,7 @@ DEFAULTS = {
     "hide_cursor": True,
     "logo": "",                     # chemin d'une image PNG/SVG affichée sur l'accueil
     "pages": ["home", "heat", "move", "files", "macros", "settings"],
+    # utilisés seulement si ni config.json, ni Fluidd, ni Mainsail n'en définissent
     "presets": [
         {"name": "PLA", "extruder": 200, "heater_bed": 60},
         {"name": "PETG", "extruder": 230, "heater_bed": 70},

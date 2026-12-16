@@ -15,8 +15,8 @@ Item {
         id: pre
         y: v.p ? v.height - 58 : g.height + 10
         width: g.width; spacing: 8
-        readonly property int n: app.presets.slice(0, 3).length + 1
-        Repeater { model: app.presets.slice(0, 3)
+        readonly property int n: pr.presets.slice(0, 3).length + 1
+        Repeater { model: pr.presets.slice(0, 3)
             Btn { width: (pre.width - 8 * (pre.n - 1)) / pre.n; height: 58; label: modelData.name; onClicked: pr.preset(modelData) } }
         Btn { width: (pre.width - 8 * (pre.n - 1)) / pre.n; height: 58; label: L.tr("Off"); onClicked: pr.cooldown() }
     }

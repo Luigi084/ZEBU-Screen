@@ -23,7 +23,7 @@ Panel {
         Grid {
             width: parent.width; columns: k.portrait ? 3 : 1; spacing: 8
             Repeater {
-                model: app.presets.filter(function (p) { return p[k.h.short] !== undefined }).slice(0, 3)
+                model: pr.presets.filter(function (p) { return p[k.h.short] !== undefined }).slice(0, 3)
                 Btn { width: k.portrait ? (side.width - 16) / 3 : side.width; height: 50
                       label: modelData.name + "  " + modelData[k.h.short] + "°"; size: k.portrait ? 16 : 18
                       onClicked: k.apply(modelData[k.h.short]) }

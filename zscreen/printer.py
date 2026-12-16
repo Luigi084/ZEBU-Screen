@@ -37,6 +37,31 @@ def label_for(obj):
     return f"{tr('Nozzle')} {int(m.group(1)) + 1}" if m else (short[:1].upper() + short[1:]).replace("_", " ")
 
 
+def web_presets(raw, flag):
+    """Préréglages de Fluidd (liste, « active ») ou de Mainsail (dictionnaire, « bool »)."""
+    out = []
+    for p in (raw.values() if isinstance(raw, dict) else raw if isinstance(raw, list) else ()):
+        if not isinstance(p, dict) or not p.get("name"):
+            continue
+        item = {"name": str(p["name"])}
+        for key, v in (p.get("values") or {}).items():
+            try:
+                val = float(v["value"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if v.get(flag) and val >= 0:
+                short = key.split(" ", 1)[-1]
+                if v.get("type") == "heater":
+                    item[short] = val
+                else:
+                    item.setdefault("fans", {})[short] = val
+        if p.get("gcode"):
+            item["gcode"] = str(p["gcode"])
+        if len(item) > 1:
+            out.append(item)
+    return out
+
+
 def crop_to_part(data):
     """Recadre l'aperçu du slicer au plus près de la pièce (pixels non transparents)."""
     img = QImage()
@@ -78,12 +103,14 @@ class Printer(QObject):
     promptChanged = Signal()
     thumbChanged = Signal()
     filamentChanged = Signal()
+    presetsChanged = Signal()
     toast = Signal(str, str)         # texte, genre (info | error)
     _thumbReady = Signal(str, str)
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, own_presets=False):
         super().__init__()
         self.cfg = cfg
+        self._own_presets, self._presets = own_presets, cfg["presets"]
         self.mr = None
         self.info = {}
         self._conn = "offline"
@@ -112,6 +139,10 @@ class Printer(QObject):
         self._retry = QTimer(self)
         self._retry.setInterval(2000)
         self._retry.timeout.connect(self._check_klippy)
+        self._web = QTimer(self)         # un préréglage modifié dans Fluidd arrive ici en moins d'une minute
+        self._web.setInterval(60000)
+        self._web.timeout.connect(self._load_presets)
+        self._web.start()
 
     # ------------------------------------------------------------ connexion
     def connect_to(self, info):
@@ -125,6 +156,8 @@ class Printer(QObject):
         self.filesChanged.emit()
         self._log.clear()
         self.logChanged.emit()
+        self._presets = self.cfg["presets"]
+        self.presetsChanged.emit()
         self.mr = Moonraker(info.get("host", "127.0.0.1"), int(info.get("port", 7125)),
                             info.get("api_key", ""))
         self.mr.notify = self._notify
@@ -174,6 +207,28 @@ class Printer(QObject):
     def _load(self):
         self.mr.call("printer.objects.list", cb=self._got_objects)
         self.list_dir(self._dir)
+        self._load_presets()
+
+    # ---- préchauffages : config.json s'il en contient, sinon ceux de Fluidd, sinon de Mainsail
+    def _load_presets(self):
+        if self._own_presets or self._conn == "offline" and not self.mr:
+            return
+
+        def apply(presets):
+            presets = presets or self.cfg["presets"]
+            if presets != self._presets:
+                self._presets = presets
+                self.presetsChanged.emit()
+
+        def fluidd(res, _err):
+            found = web_presets((res or {}).get("value"), "active")
+            if found:
+                apply(found)
+            else:
+                self.mr.call("server.database.get_item", {"namespace": "mainsail", "key": "presets.presets"},
+                             lambda r, _e: apply(web_presets((r or {}).get("value"), "bool")))
+        self.mr.call("server.database.get_item",
+                     {"namespace": "fluidd", "key": "uiSettings.dashboard.tempPresets"}, fluidd)
 
     def _got_objects(self, res, err):
         if err:
@@ -446,6 +501,7 @@ class Printer(QObject):
     folder = Property(str, lambda self: self._dir, notify=filesChanged)
     thumb = Property(str, lambda self: self._thumb, notify=thumbChanged)
     filament = Property("QVariantMap", lambda self: self._fil, notify=filamentChanged)
+    presets = Property("QVariantList", lambda self: self._presets, notify=presetsChanged)
     prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
     log = Property("QVariantList", lambda self: list(self._log), notify=logChanged)
 
@@ -476,6 +532,10 @@ class Printer(QObject):
         for h in self._heaters:
             if h["heater"] and p.get(h["short"]) is not None:
                 self.setTemp(h["short"], float(p[h["short"]]))
+        for name, val in (p.get("fans") or {}).items():
+            self.gcode(f"SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN={name} TARGET={val:g}")
+        if p.get("gcode"):
+            self.gcode(p["gcode"])
 
     @Slot()
     def cooldown(self):
