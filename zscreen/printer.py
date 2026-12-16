@@ -105,6 +105,7 @@ class Printer(QObject):
     thumbChanged = Signal()
     filamentChanged = Signal()
     gcodeLine = Signal(str)
+    webcams = Signal(object)         # liste de Moonraker, None au changement de machine
     presetsChanged = Signal()
     toast = Signal(str, str)         # texte, genre (info | error)
     _thumbReady = Signal(str, str)
@@ -154,6 +155,7 @@ class Printer(QObject):
             for sig in (self.mr.opened, self.mr.closed):
                 sig.disconnect()
         self.info = info
+        self.webcams.emit(None)
         self._reset("offline")
         self._files, self._dir = {"dirs": [], "files": []}, "gcodes"
         self.filesChanged.emit()
@@ -185,8 +187,13 @@ class Printer(QObject):
             if err:
                 self._reset("error", tr("Moonraker refused the connection: %1", err))
                 return
+            self.load_webcams()
             self._check_klippy()
         self.mr.identify(after)
+
+    def load_webcams(self):
+        if self.mr:                          # un vieux Moonraker sans cette fonction répond une erreur : liste vide
+            self.mr.call("server.webcams.list", cb=lambda r, _e: self.webcams.emit((r or {}).get("webcams") or []))
 
     def _check_klippy(self):
         def after(res, _err):
@@ -377,6 +384,8 @@ class Printer(QObject):
             self._dirty = True
         elif method == "notify_gcode_response" and params:
             self._gcode_line(params[0])
+        elif method == "notify_webcams_changed":
+            self.load_webcams()
         elif method == "notify_klippy_ready":
             self._check_klippy()
         elif method in ("notify_klippy_shutdown", "notify_klippy_disconnected"):

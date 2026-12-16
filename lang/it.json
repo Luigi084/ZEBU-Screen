@@ -201,5 +201,16 @@
  "Test the sensor": "Prova il sensore",
  "Recommended: %1. Do not print faster than its maximum acceleration.": "Consigliato: %1. Non superare la sua accelerazione massima in stampa.",
  "Measure the vibrations?": "Misurare le vibrazioni?",
- "The head will shake loudly for a few minutes. The bed must be empty and the sensor firmly fixed. Only the emergency button stops it.": "La testina vibrerà rumorosamente per alcuni minuti. Il piatto deve essere libero e il sensore ben fissato. Solo l'arresto di emergenza la ferma."
+ "The head will shake loudly for a few minutes. The bed must be empty and the sensor firmly fixed. Only the emergency button stops it.": "La testina vibrerà rumorosamente per alcuni minuti. Il piatto deve essere libero e il sensore ben fissato. Solo l'arresto di emergenza la ferma.",
+ "Camera": "Videocamera",
+ "None found": "Nessuna trovata",
+ "No camera found": "Nessuna videocamera trovata",
+ "Waiting for the image…": "In attesa dell'immagine…",
+ "The camera does not answer.": "La videocamera non risponde.",
+ "This camera only sends a video format that cannot be shown here. Give it a snapshot address in Fluidd or Mainsail.": "Questa videocamera invia solo un formato video che qui non si può mostrare. Indicare un indirizzo snapshot in Fluidd o Mainsail.",
+ "Add your camera in Fluidd or Mainsail: it appears here by itself.": "Aggiungere la videocamera in Fluidd o Mainsail: compare qui da sola.",
+ "Search again": "Cerca di nuovo",
+ "Camera shown": "Videocamera mostrata",
+ "3D part": "Pezzo in 3D",
+ "Images per second": "Immagini al secondo"
 }

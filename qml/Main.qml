@@ -22,6 +22,7 @@ Rectangle {
         property bool asleep: false
         property string settingsPage: ""    // sous-page ouverte dans Réglages
         property var wifiNet: null          // réseau choisi dans la page Wi-Fi
+        property bool camera: false         // caméra en grand, par-dessus la page
         property bool filament: false       // page Filament ouverte depuis l'accueil
         width: win.vw / u
         height: win.vh / u
@@ -64,7 +65,7 @@ Rectangle {
             x: ui.portrait ? 0 : rail.width
             width: ui.width - x; height: 58
             Column {
-                anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: clock.left; anchors.rightMargin: 8
+                anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: eye.visible ? eye.left : clock.left; anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 Txt { width: parent.width; text: app.printers[app.current].name; bold: true; size: 20 }
                 Row {
@@ -75,6 +76,8 @@ Rectangle {
             }
             Num { id: clock; anchors.right: estop.left; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                   text: app.clock; size: 28 }
+            Btn { id: eye; visible: cam.available; anchors.right: clock.left; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                  width: 56; height: 46; icon: "video"; iconSize: 26; onClicked: ui.camera = true }
             Btn {
                 id: estop
                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
@@ -129,6 +132,9 @@ Rectangle {
                 onStatusChanged: if (status === Loader.Error) toast.show(L.tr("Unreadable page: %1", source), "error")
             }
         }
+
+        Loader { anchors.fill: parent; active: ui.camera; source: "VueCamera.qml" }
+        Connections { target: cam; function onChanged() { if (!cam.available) ui.camera = false } }
 
         // ---------------------------------------------------------------- fenêtres
         Rectangle {

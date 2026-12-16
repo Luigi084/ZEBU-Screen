@@ -38,6 +38,8 @@ DEFAULTS = {
     "mesh_gcode": "",               # commande de mesure du plateau ; vide : BED_MESH_CALIBRATE
     # macros affichées dans la page Déplacer quand la machine les possède (2 au plus)
     "move_macros": ["CHANGEMENT_PEI", "CHANGER_PEI", "CHANGE_PEI", "PEI_CHANGE"],
+    # caméra : celle affichée (nom dans Fluidd), montrée pendant l'impression, images par seconde
+    "camera": {"name": "", "print": True, "fps": 10},
     "hidden_macros": [],
     "extrude_speed": 5,             # mm/s
     "move_speed": 100,              # mm/s en X/Y

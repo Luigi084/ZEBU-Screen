@@ -7,6 +7,8 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 ![Landscape](docs/landscape-en.png)
 ![Portrait](docs/portrait-en.png)
 
+*Screenshots taken with the simulated printer and camera in `tools/`.*
+
 - The part fills up on screen, layer by layer.
 - Real raised buttons that press down.
 - Landscape, portrait, built-in rotation, from 480x320 to 1920x480.
@@ -16,6 +18,7 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 - Uses your `PREHEAT_…` macros, or your Fluidd or Mainsail temperature presets.
 - Filament loading and unloading, nozzle heated first.
 - Bed mesh in 3D and input shaper, measured and saved from the screen.
+- Camera from Fluidd or Mainsail, next to the part while printing and full size at a touch.
 - Wi-Fi set from the screen (NetworkManager), with an on-screen keyboard.
 - Macro `action:prompt` windows.
 
@@ -42,7 +45,7 @@ Automatic, never during a print. If a version fails to start, the previous one c
 
 ## Not there yet
 
-Camera, Z calibration, macros with parameters.
+Z calibration, macros with parameters.
 
 ## Try it on a PC
 

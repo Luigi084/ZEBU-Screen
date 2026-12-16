@@ -69,7 +69,7 @@ Item {
             Txt {
                 visible: b.label !== ""
                 text: b.label; size: b.size; color: b.ink
-                width: Math.min(implicitWidth, b.width - 12 - (b.icon !== "" && !b.vertical ? b.iconSize + 14 : 0))
+                width: Math.min(implicitWidth, b.width - 8 - (b.icon !== "" && !b.vertical ? b.iconSize + 8 : 0))
                 horizontalAlignment: Text.AlignHCenter
             }
         }

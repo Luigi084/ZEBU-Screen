@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 
 from . import APP_NAME, VERSION, i18n
+from . import camera
 from .calibration import Calibration
 from .config import HERE, USER_DIR, Config, load_themes
 from .icons import ICONS
@@ -178,6 +179,7 @@ def main():
     ui = App(cfg, printer, a.night)
     upd = Updater(cfg, printer)
     upd.restart.connect(qapp.quit)      # systemd relance aussitôt la nouvelle version
+    camera.register()
     view = QQuickView()
     view.setTitle(APP_NAME)
     view.engine().addImportPath(os.path.join(HERE, "qml"))
@@ -185,6 +187,8 @@ def main():
     cal = Calibration(printer)
     ui.languageChanged.connect(cal.changed)
     ui.languageChanged.connect(cal.meshChanged)
+    cam = camera.Camera(cfg, printer)
+    ui.languageChanged.connect(cam.changed)
     net = Wifi()
     ui.languageChanged.connect(net.changed)
     ctx = view.rootContext()
@@ -193,6 +197,7 @@ def main():
     ctx.setContextProperty("upd", upd)
     ctx.setContextProperty("net", net)
     ctx.setContextProperty("cal", cal)
+    ctx.setContextProperty("cam", cam)
     view.setResizeMode(SIZE_ROOT)
     view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
     if view.status() == VIEW_ERROR:
@@ -210,5 +215,6 @@ def main():
     print(f"{APP_NAME} {VERSION} (Qt{QT})")
     # la vue doit disparaître avant les objets qu'elle affiche
     code = qapp.exec() if QT == 6 else qapp.exec_()
+    cam._stop()
     del view
     sys.exit(code)

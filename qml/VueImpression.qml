@@ -9,10 +9,26 @@ Item {
     property bool tuning: false
     onSChanged: if (s.state !== "printing") tuning = false
 
+    readonly property bool filmed: cam.available && cam.inPrint
+    readonly property real side: p ? width : width * 0.42
+    readonly property bool wide: !p && side > height * 1.4      // écran très large : caméra et pièce côte à côte
+    CameraView {                            // en paysage la pièce reste visible dessous ; en portrait elle laisse la place
+        id: film
+        visible: v.filmed
+        width: v.wide ? v.side * 0.6 : v.side
+        height: v.wide ? v.height : Math.min(v.p ? stage.height : v.height * 0.5, width * 0.75)
+        cover: true; zoom: ui.u; active: !ui.asleep && !ui.camera
+        MouseArea { anchors.fill: parent; onClicked: ui.camera = true }
+    }
+    Btn { z: 1; visible: cam.available; x: 8; y: 8; width: 52; height: 44; iconSize: 24; icon: v.filmed ? "printer-3d-nozzle" : "video"
+          onClicked: cam.setPrint(!cam.inPrint) }
     Stage {
         id: stage
-        width: v.p ? v.width : v.width * 0.42
-        height: v.p ? Math.min(v.height - info.height - 12, v.width * 1.15) : v.height
+        visible: !(v.p && v.filmed)
+        x: v.wide && v.filmed ? film.width + 12 : 0
+        width: v.side - x
+        y: !v.p && !v.wide && v.filmed ? film.height + 12 : 0
+        height: v.p ? Math.min(v.height - info.height - 12, v.width * 1.15) : v.height - y
         source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0
         live: v.s.state !== "complete"
     }
@@ -23,7 +39,7 @@ Item {
     }
     Item {
         id: info
-        x: v.p ? 0 : stage.width + 18
+        x: v.p ? 0 : v.side + 18
         y: v.p ? stage.height + 12 : 0
         width: v.width - x
         height: v.p ? (v.tuning ? 410 : 330) : v.height
@@ -100,13 +116,14 @@ Item {
             anchors.bottom: parent.bottom
             width: parent.width; spacing: 10; height: 64
             readonly property real kw: (width - 20) / 3
-            Btn { visible: !!v.s.active; width: keys.kw; height: 64; kind: "accent"
+            readonly property int fs: kw < 135 ? 16 : 18
+            Btn { visible: !!v.s.active; width: keys.kw; height: 64; size: keys.fs; iconSize: 22; kind: "accent"
                   icon: v.s.state === "paused" ? "play" : "pause"; label: v.s.state === "paused" ? L.tr("Resume") : L.tr("Pause")
                   onClicked: v.s.state === "paused" ? pr.resume() : pr.pause() }
-            Btn { visible: !!v.s.active; width: keys.kw; height: 64; icon: v.s.state === "paused" ? "swap-horizontal" : "tune-variant"
+            Btn { visible: !!v.s.active; width: keys.kw; height: 64; size: keys.fs; iconSize: 22; icon: v.s.state === "paused" ? "swap-horizontal" : "tune-variant"
                   label: v.s.state === "paused" ? L.tr("Filament") : L.tr("Adjust"); on: v.tuning && v.s.state !== "paused"
                   onClicked: v.s.state === "paused" ? ui.filament = true : v.tuning = !v.tuning }
-            Btn { visible: !!v.s.active; width: keys.kw; height: 64; icon: "stop"; label: L.tr("Cancel")
+            Btn { visible: !!v.s.active; width: keys.kw; height: 64; size: keys.fs; iconSize: 22; icon: "stop"; label: L.tr("Cancel")
                   onClicked: ui.confirm(L.tr("Cancel the print?"), L.tr("%1 will stop at %2 %. It cannot be resumed.", v.s.file, Math.floor(v.s.progress * 100)), L.tr("Cancel the print"), function () { pr.cancel() }, true) }
             Btn { visible: !v.s.active; width: (keys.width - 10) / 2; height: 64; icon: "check"; label: L.tr("Done"); kind: "accent"; onClicked: pr.clearJob() }
             Btn { visible: !v.s.active; width: (keys.width - 10) / 2; height: 64; icon: "restart"; label: L.tr("Print again")

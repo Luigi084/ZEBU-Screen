@@ -17,6 +17,8 @@ from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
+from sim_camera import Cameras
+
 
 def part_png(size, col, sides, twist, prof):
     """Petit rendu ombré d'un vase, tranche par tranche, sur fond transparent."""
@@ -124,6 +126,7 @@ class Sim:
         self.thumbs = {}
         for n, (c, s, t, p, *_r) in FILES.items():
             self.thumbs[n] = part_png(400, c, s, t, p)
+        self.cams, self.cam = a.cam, Cameras(a.port + 100, self.thumbs[list(FILES)[0]])
 
     def emergency(self):
         self.klippy, self.msg = "shutdown", "Arrêt d'urgence demandé.\nUtilisez FIRMWARE_RESTART pour repartir."
@@ -298,6 +301,14 @@ class Sim:
             return {"connection_id": 1}
         if m == "sim.history":
             return self.hist
+        if m == "sim.cams":                  # change les caméras déclarées, ou les met en panne
+            self.cam.fail = bool(p.get("fail"))
+            if p.get("mode", self.cams) != self.cams:
+                self.cams = p["mode"]
+                await self.send("notify_webcams_changed", [{"webcams": self.cam.listing(self.cams)}])
+            return {"hits": self.cam.hits, "open": self.cam.open}
+        if m == "server.webcams.list":
+            return {"webcams": self.cam.listing(self.cams)}
         if m == "server.info":
             return {"klippy_connected": True, "klippy_state": self.klippy}
         if m == "printer.info":
@@ -406,6 +417,7 @@ async def main():
     ap.add_argument("--no-filament-macros", action="store_true")
     ap.add_argument("--real-macros", action="store_true", help="macros PREHEAT_* et LOAD_FILAMENT complètes")
     ap.add_argument("--bare", action="store_true", help="sans maillage ni accéléromètre")
+    ap.add_argument("--cam", default="one", help="caméras : one, two, webrtc, video, off ou none")
     ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")
     ap.add_argument("--at", type=float, default=0.37)
     a = ap.parse_args()

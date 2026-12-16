@@ -7,6 +7,8 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 ![Paysage](docs/landscape-fr.png)
 ![Portrait](docs/portrait-fr.png)
 
+*Captures faites avec l'imprimante et la caméra simulées de `tools/`.*
+
 - La pièce se remplit à l'écran, couche par couche.
 - De vrais boutons en relief, qui s'enfoncent.
 - Paysage, portrait, rotation intégrée, du 480x320 au 1920x480.
@@ -16,6 +18,7 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - Reprend vos macros `PREHEAT_…`, ou vos préréglages de température de Fluidd ou Mainsail.
 - Chargement et déchargement du filament, buse chauffée d'abord.
 - Maillage du plateau en 3D et input shaper, mesurés et enregistrés depuis l'écran.
+- Caméra de Fluidd ou Mainsail, à côté de la pièce pendant l'impression et en grand d'un appui.
 - Wi-Fi réglable depuis l'écran (NetworkManager), clavier compris.
 - Fenêtres `action:prompt` des macros.
 
@@ -42,7 +45,7 @@ Automatiques, jamais pendant une impression. Si une version ne démarre pas, la 
 
 ## Pas encore là
 
-Caméra, calibration Z, macros avec paramètres.
+Calibration Z, macros avec paramètres.
 
 ## Essayer sur un PC
 
