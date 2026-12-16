@@ -18,6 +18,7 @@ LABELS = {"extruder": "Nozzle", "heater_bed": "Bed", "chamber": "Chamber", "cham
 ICONS = {"extruder": "printer-3d-nozzle", "heater_bed": "radiator"}
 LOAD = ("LOAD_FILAMENT", "FILAMENT_LOAD", "CHARGER_FILAMENT", "CHARGE_FILAMENT", "M701")
 UNLOAD = ("UNLOAD_FILAMENT", "FILAMENT_UNLOAD", "DECHARGER_FILAMENT", "DECHARGE_FILAMENT", "RETIRER_FILAMENT", "M702")
+CHAMBER = re.compile(r"chamb|enclosure|caisson|kammer|c[aá]mara", re.I)
 HIST = 300                           # points d'historique (1 par seconde)
 
 
@@ -327,9 +328,16 @@ class Printer(QObject):
             heaters.append({"id": o, "short": short, "label": "",
                             "icon": ICONS.get(short.rstrip("0123456789"), "thermometer"),
                             "heater": is_heater, "max": int(c.get("max_temp", 0) or 0)})
-        rank = {"extruder": 0, "heater_bed": 2}
-        heaters.sort(key=lambda h: (not h["heater"],
-                                    rank.get(h["id"], 1 if h["id"].startswith("extruder") else 3)))
+        # buse, plateau, chambre (chauffée ou simple sonde), autres chauffes, puis cartes et autres sondes
+        def rank(h):
+            if h["id"].startswith("extruder"):
+                return 0
+            if h["id"] == "heater_bed":
+                return 1
+            if CHAMBER.search(h["short"]):
+                return 2 if h["heater"] else 3
+            return 4 if h["heater"] else 5
+        heaters.sort(key=rank)
         self._heaters = heaters
         hidden = {m.upper() for m in self.cfg["hidden_macros"]}
         macros = []

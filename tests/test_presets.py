@@ -90,6 +90,17 @@ check("page Filament : températures d'extrusion, pas celles du préchauffage",
 check("macro qui chauffe seule : lancée directement", seen["heat"] and seen["stage"] == "done"
       and sent[sent.index("LOAD_FILAMENT") - 1].startswith("M106"))
 check("en pause : buse et ventilateur remis comme avant", seen["target"] == 240 and seen["fan"] == 40)
+
+# ordre réel d'une machine : la sonde de chambre est déclarée après les cartes
+pr = Printer(DEFAULTS)
+pr._objs = []
+names = ["temperature_sensor btt_eddy_mcu", "temperature_sensor EBB36", "heater_bed", "temperature_sensor Chambre",
+         "temperature_sensor Skipr", "extruder"]
+pr._build_structure({n: None for n in names}, {})
+check("sonde de chambre : 3e, juste après le plateau", [h["short"] for h in pr.heaters]
+      == ["extruder", "heater_bed", "Chambre", "btt_eddy_mcu", "EBB36", "Skipr"])
+pr._build_structure({n: None for n in names + ["heater_generic chauffage_chambre"]}, {})
+check("chambre chauffée et sonde : le chauffage d'abord", [h["short"] for h in pr.heaters][2:4] == ["chauffage_chambre", "Chambre"])
 print("Tout est bon." if not bad else f"{bad} échec(s)")
 sys.stdout.flush()
 os._exit(bool(bad))
