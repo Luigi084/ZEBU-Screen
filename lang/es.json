@@ -216,5 +216,15 @@
  "Klipper writes the new values to its configuration, then restarts. Do not cut the power before the message “Saved”.": "Klipper escribe los nuevos valores en su configuración y se reinicia. No corte la corriente antes del mensaje «Guardado».",
  "On standby": "En reposo",
  "Starry sky": "Cielo estrellado",
- "Clock only": "Solo la hora"
+ "Clock only": "Solo la hora",
+ "More themes": "Más temas",
+ "Remove %1?": "¿Quitar %1?",
+ "Remove": "Quitar",
+ "You can download it again later.": "Podrá descargarlo de nuevo más tarde.",
+ "Theme not downloaded: %1": "Tema no descargado: %1",
+ "Reading the catalogue…": "Leyendo el catálogo…",
+ "No Internet connection, or GitHub does not answer.": "Sin conexión a Internet, o GitHub no responde.",
+ "The catalogue is not published yet.": "El catálogo aún no está publicado.",
+ "The catalogue is unreadable.": "El catálogo es ilegible.",
+ "This catalogue needs a newer ZEBU Screen: install the update.": "Este catálogo necesita un ZEBU Screen más reciente: instale la actualización."
 }

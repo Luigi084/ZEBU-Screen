@@ -15,6 +15,9 @@ A theme is **one JSON file**. Four lines are enough; everything else is derived.
 2. Check it: `cd ~/ZEBU-Screen && python3 -m zscreen.theme ~/.config/zebu-screen/themes/my-theme.json`
 3. Run `zebu-screen restart`, then pick it in Settings.
 
+To see each change as you save the file, on a PC: `python3 zebu_screen.py --host 127.0.0.1 --size 800x480 --theme my-theme.json`.
+To share it with everyone: [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes).
+
 | Key | Role | Default |
 |---|---|---|
 | `name`, `bg`, `text`, `accent` | name, background, text, machine colour | required |

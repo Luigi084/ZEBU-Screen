@@ -60,6 +60,8 @@ ICONS = {
     "wifi-strength-2": "\U000f0922",
     "wifi-strength-3": "\U000f0925",
     "wifi-strength-4": "\U000f0928",
+    "delete-outline": "\U000f09e7",
+    "cloud-download-outline": "\U000f0b7d",
     "lock": "\U000f033e",
     "eye": "\U000f0208",
     "eye-off": "\U000f0209",

@@ -4,6 +4,7 @@ Vérifier un thème :  python3 -m zscreen.theme mon_theme.json
 """
 import json
 import os
+import pathlib
 import re
 import sys
 
@@ -13,6 +14,7 @@ COLORS = ("bg", "surface", "raised", "line", "text", "muted", "accent", "onAccen
 DEFAULTS = {"hot": "#ff8b3d", "ok": "#6fcf7c", "warn": "#f2b63c", "err": "#f2574d",
             "radius": 10, "relief": 4, "order": 100, "background": "plain", "background_image": "",
             "font": "Barlow", "font_display": "Barlow Condensed"}
+META = ("name", "author", "version")                     # sans effet sur l'affichage, sauf le nom
 RANGES = {"radius": (0, 26), "relief": (0, 6)}
 
 
@@ -43,10 +45,15 @@ def read_theme(path):
             raw = json.load(f)
     except (OSError, ValueError) as e:
         return {}, [f"fichier illisible ({e})"], []
+    return complete(raw, os.path.splitext(os.path.basename(path))[0], os.path.dirname(os.path.abspath(path)))
+
+
+def complete(raw, tid, folder=""):
+    """Thème brut (dict) → thème complet, couleurs déduites comprises. Même retour que read_theme."""
     if not isinstance(raw, dict):
         return {}, ["le fichier doit contenir un objet { … }"], []
     errors = [f"« {k} » manquant" for k in REQUIRED if not raw.get(k)]
-    known = set(COLORS) | set(DEFAULTS) | {"name"}
+    known = set(COLORS) | set(DEFAULTS) | set(META)
     warns = [f"« {k} » inconnu, ignoré" for k in raw if k not in known]
     for k in COLORS:
         if k in raw and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(raw[k])):
@@ -64,7 +71,7 @@ def read_theme(path):
              muted=mix(tx, bg, 0.32),
              onAccent=max(("#ffffff", "#10161a"), key=lambda c: contrast(c, raw["accent"])))
     t.update({k: v for k, v in raw.items() if k in known})
-    t["id"] = os.path.splitext(os.path.basename(path))[0]
+    t["id"] = tid
     t["edge"] = mix(t["raised"], "#000000", 0.42)         # tranche des boutons
     t["accentEdge"] = mix(t["accent"], "#000000", 0.45)
     t["danger"] = mix(t["err"], "#b80000", 0.6)           # touches et messages d'alerte
@@ -83,10 +90,11 @@ def read_theme(path):
     if img:
         img = os.path.expanduser(img)
         t["background_image"] = img if os.path.isabs(img) else \
-            os.path.join(os.path.dirname(os.path.abspath(path)), img)
+            os.path.join(folder, img)
         if not os.path.isfile(t["background_image"]):
             warns.append(f"image de fond introuvable : {t['background_image']}")
             t["background_image"] = ""
+    t["background_url"] = pathlib.Path(t["background_image"]).as_uri() if t["background_image"] else ""
 
     for a, b, mini in (("text", "bg", 7), ("text", "raised", 4.5), ("muted", "bg", 4.5),
                        ("muted", "surface", 4.5), ("onAccent", "accent", 4.5),

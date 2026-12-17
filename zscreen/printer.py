@@ -446,7 +446,7 @@ class Printer(QObject):
         def work():
             if not is_local(host):
                 return
-            os.sync()
+            getattr(os, "sync", int)()
             if tell:
                 try:
                     self.toast.emit(tr("Saved and written to disk."), "info")

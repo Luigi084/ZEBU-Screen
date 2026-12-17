@@ -17,7 +17,7 @@ Item {
         { id: "ReglageSysteme", icon: "power", title: L.tr("System"), detail: L.tr("Restart, shut down") }
     ].concat(app.printers.length > 1 ? [{ id: "ReglageImprimante", icon: "printer-3d", title: L.tr("Printer"), detail: app.printers[app.current].name }] : [])
     function langName() { for (var i = 0; i < app.languages.length; i++) if (app.languages[i].id === app.language) return app.languages[i].name; return "" }
-    function titleOf(id) { for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i].title; return "" }
+    function titleOf(id) { if (id === "ReglageCatalogue") return L.tr("More themes"); for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i].title; return "" }
 
     Flickable {
         visible: ui.settingsPage === ""
@@ -38,8 +38,10 @@ Item {
     Item {
         visible: ui.settingsPage !== ""
         anchors.fill: parent
-        Btn { id: back; width: 130; height: 50; icon: "chevron-left"; label: L.tr("Back"); onClicked: ui.settingsPage = "" }
-        Txt { anchors.left: back.right; anchors.leftMargin: 14; anchors.right: parent.right; height: 50; bold: true; size: 24; text: v.titleOf(ui.settingsPage) }
+        Btn { id: back; width: 130; height: 50; icon: "chevron-left"; label: L.tr("Back"); onClicked: ui.settingsPage = ui.settingsPage === "ReglageCatalogue" ? "ReglageTheme" : "" }
+        Txt { anchors.left: back.right; anchors.leftMargin: 14; anchors.right: more.visible ? more.left : parent.right; height: 50; bold: true; size: 24; text: v.titleOf(ui.settingsPage) }
+        Btn { id: more; visible: ui.settingsPage === "ReglageTheme"; anchors.right: parent.right; width: 190; height: 50; icon: "cloud-download-outline"; label: L.tr("More themes")
+              onClicked: ui.settingsPage = "ReglageCatalogue" }
         Loader { y: 62; width: parent.width; height: parent.height - y
                  source: ui.settingsPage !== "" ? ui.settingsPage + ".qml" : ""
                  onStatusChanged: if (status === Loader.Error) toast.show(L.tr("Unreadable page: %1", source), "error") }

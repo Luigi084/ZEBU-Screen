@@ -17,6 +17,12 @@ Un thème est **un seul fichier JSON**. Quatre lignes suffisent, tout le reste e
    `cd ~/ZEBU-Screen && python3 -m zscreen.theme ~/.config/zebu-screen/themes/mon-theme.json`
 3. Relancer avec `zebu-screen relancer`, puis le choisir dans Réglages.
 
+Pour voir le résultat pendant que vous modifiez le fichier, sur un PC (voir « Essayer sur un PC » dans le README) :
+`python3 zebu_screen.py --host 127.0.0.1 --size 800x480 --theme mon-theme.json`
+Chaque enregistrement se voit aussitôt.
+
+Pour le partager avec tout le monde : [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes).
+
 ## Obligatoire
 
 | Clé | Rôle |

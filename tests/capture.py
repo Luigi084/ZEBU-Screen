@@ -9,13 +9,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 os.environ.setdefault("XDG_CONFIG_HOME", "/tmp/zs-conf")
 from zscreen import app as A                                    # noqa: E402
-from zscreen.updater import Updater                              # noqa: E402
-from zscreen.wifi import Wifi                                    # noqa: E402
 if A.QT == 6:
     from PyQt6.QtCore import qInstallMessageHandler              # noqa: E402
 else:
     from PyQt5.QtCore import qInstallMessageHandler              # noqa: E402
-from zscreen.qt import QT, QFontDatabase, QGuiApplication, QQuickView, QTimer, QUrl, SIZE_ROOT  # noqa: E402
+from zscreen.qt import QT, QGuiApplication, QTimer               # noqa: E402
 
 
 errors = []
@@ -37,31 +35,9 @@ def build(size, port, theme="atelier", rot=0, night=False, lang="fr"):
     cfg.set = lambda k, v: (cfg.user.__setitem__(k, v), cfg.data.__setitem__(k, v))     # comme la vraie, sans fichier
     qInstallMessageHandler(_log)
     q = QGuiApplication(sys.argv[:1])
-    for f in os.listdir(os.path.join(A.HERE, "assets")):
-        if f.endswith(".ttf"):
-            QFontDatabase.addApplicationFont(os.path.join(A.HERE, "assets", f))
-    pr = A.Printer(cfg.data)
-    ui = A.App(cfg, pr, night)
-    v = QQuickView()
-    v.engine().addImportPath(os.path.join(A.HERE, "qml"))
-    v.rootContext().setContextProperty("app", ui)
-    v.rootContext().setContextProperty("pr", pr)
-    ui.upd = Updater(cfg, pr)
-    v.rootContext().setContextProperty("upd", ui.upd)
-    ui.net = Wifi()
-    ui.cal = A.Calibration(pr)
-    A.camera.register()
-    A.scenery.register()
-    ui.cam = A.camera.Camera(cfg, pr)
-    ui.languageChanged.connect(ui.cam.changed)
-    v.rootContext().setContextProperty("cam", ui.cam)
-    ui.languageChanged.connect(ui.cal.changed)
-    ui.languageChanged.connect(ui.cal.meshChanged)
-    v.rootContext().setContextProperty("cal", ui.cal)
-    v.rootContext().setContextProperty("net", ui.net)
-    ui.languageChanged.connect(ui.upd.changed)
-    v.setResizeMode(SIZE_ROOT)
-    v.setSource(QUrl.fromLocalFile(os.path.join(A.HERE, "qml", "Main.qml")))
+    scr = A.create_screen(cfg, night)
+    pr, ui, v = scr.printer, scr.ui, scr.view
+    ui.scr, ui.upd, ui.net, ui.cal, ui.cam, ui.shop = scr, scr.updater, scr.wifi, scr.calibration, scr.camera, scr.catalog
     v.resize(*size)
     v.show()
     ui.setPrinter(0)

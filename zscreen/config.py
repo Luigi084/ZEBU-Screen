@@ -16,6 +16,7 @@ DEFAULTS = {
     "theme": "atelier",
     "rotation": 0,                  # 0, 90, 180, 270 (laisser 0 si X11 tourne déjà l'image)
     "hide_cursor": True,
+    "themes_url": "https://raw.githubusercontent.com/Luigi084/ZEBU-Screen-themes/main",     # catalogue de thèmes
     "logo": "",                     # chemin d'une image PNG/SVG affichée sur l'accueil
     "pages": ["home", "heat", "move", "files", "macros", "settings"],
     # utilisés seulement si ni config.json, ni Fluidd, ni Mainsail n'en définissent
@@ -90,12 +91,15 @@ class Config:
         return True
 
 
+DEPOT = os.path.join(USER_DIR, "themes-depot")      # thèmes téléchargés ; les vôtres restent dans « themes »
+
+
 def themes_dirs():
-    return [os.path.join(HERE, "themes"), os.path.join(USER_DIR, "themes")]
+    return [DEPOT, os.path.join(HERE, "themes"), os.path.join(USER_DIR, "themes")]
 
 
 def load_themes():
-    """Thèmes fournis puis thèmes personnels (~/.config/zebu-screen/themes), par identifiant."""
+    """Thèmes téléchargés, fournis, puis personnels (~/.config/zebu-screen/themes) : à nom égal, le dernier gagne."""
     themes = {}
     for folder in themes_dirs():
         if not os.path.isdir(folder):

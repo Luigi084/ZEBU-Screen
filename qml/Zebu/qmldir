@@ -14,3 +14,4 @@ Tile 1.0 Tile.qml
 Keyboard 1.0 Keyboard.qml
 CameraView 1.0 CameraView.qml
 LightKey 1.0 LightKey.qml
+ThemeCard 1.0 ThemeCard.qml

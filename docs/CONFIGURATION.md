@@ -26,6 +26,7 @@ Only write what you want to change, then run `zebu-screen restart`.
 | `filament` | Filament page. `load_macro`, `unload_macro`: your macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` and common names are found automatically). Without macros: `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps`: loading temperature per material, when the preheat is too cold to extrude |
 | `camera` | `{"name": "", "print": false, "fps": 10}`: camera shown, visible or not while printing, images per second. Can be set on screen. Cameras come from Moonraker (the ones in Fluidd and Mainsail), rotation included. For any other, add `"camera": "http://…"` to the machine in `printers`: MJPEG stream or JPEG image |
 | `mesh_gcode` | bed measuring command, such as one of your macros. Empty: `BED_MESH_CALIBRATE`, with `METHOD=scan` for an Eddy probe |
+| `themes_url` | address of the “More themes” catalogue, to use another repository than [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes) |
 | `light_macros` | macro run by the light key: the first one the machine has. Default: `TOGGLE_LED` and variants. The bulb follows the pin (`SET_PIN`) or LED (`SET_LED`) that the macro drives |
 | `move_macros` | macros added to the Move page when the machine has them (2 at most). Default: `CHANGE_PEI` and variants |
 | `hidden_macros` | macros to hide, besides those starting with `_` |

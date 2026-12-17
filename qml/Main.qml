@@ -58,7 +58,7 @@ Rectangle {
             }
         }
         Image { anchors.fill: parent; visible: source != ""; fillMode: Image.PreserveAspectCrop
-                source: app.theme.background_image ? "file://" + app.theme.background_image : "" }
+                source: app.theme.background_url }
 
         // ---------------------------------------------------------------- bandeau
         Item {
@@ -66,14 +66,14 @@ Rectangle {
             x: ui.portrait ? 0 : rail.width
             width: ui.width - x; height: 58
             Column {
-                anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: bulb.visible ? bulb.left : eye.visible ? eye.left : clock.left; anchors.rightMargin: 8
+                anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: bulb.visible ? bulb.left : eye.visible ? eye.left : clock.left; anchors.rightMargin: ui.portrait ? 2 : 8
                 anchors.verticalCenter: parent.verticalCenter
                 Txt { width: parent.width; text: app.printers[app.current].name; bold: true; size: 20 }
                 Row {
                     id: where
                     width: parent.width; spacing: 7
                     Rectangle { width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: ui.stateColor }
-                    Txt { width: Math.min(implicitWidth, where.width - 17); text: ui.stateLabel; size: 15; color: app.theme.muted }
+                    Txt { width: Math.min(implicitWidth, where.width - 17); text: ui.stateLabel; size: ui.portrait ? 14 : 15; color: app.theme.muted }
                 }
             }
             Num { id: clock; anchors.right: estop.left; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter

@@ -15,6 +15,7 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - Paysage, portrait, rotation intégrée, du 480x320 au 1920x480.
 - Six langues : français, anglais, allemand, espagnol, italien, portugais.
 - Neuf thèmes, clairs et sombres. Un thème = un fichier de quatre lignes : [créer un thème](docs/THEMES.fr.md).
+- D'autres thèmes à télécharger depuis l'écran : [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes).
 - Pages, boutons et préchauffages au choix : [réglages](docs/CONFIGURATION.fr.md).
 - Reprend vos macros `PREHEAT_…`, ou vos préréglages de température de Fluidd ou Mainsail.
 - Chargement et déchargement du filament, buse chauffée d'abord.

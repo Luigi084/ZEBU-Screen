@@ -1,16 +1,20 @@
 """Point d'entrée : fenêtre QML, thème, réglages."""
 import argparse
+import json
 import os
 import signal
 import sys
 from datetime import datetime
+from types import SimpleNamespace
 
 from . import APP_NAME, VERSION, i18n
 from . import camera, scenery
 from .calibration import Calibration
-from .config import HERE, USER_DIR, Config, load_themes
+from .catalog import Catalog
+from .config import DEFAULTS, HERE, USER_DIR, Config, load_themes
 from .icons import ICONS
 from .printer import Printer
+from .theme import complete
 from .updater import Updater
 from .wifi import Wifi
 from .qt import (BLANK_CURSOR, QT, SIZE_ROOT, VIEW_ERROR, QFontDatabase, QGuiApplication, QObject,
@@ -31,10 +35,14 @@ def minutes(t):
     return int(h) * 60 + int(m)
 
 
+WATCHED = "_apercu"
+
+
 class App(QObject):
     """Réglages de l'interface exposés au QML sous le nom « app »."""
     changed = Signal()
     themeChanged = Signal()
+    themesChanged = Signal()
     tick = Signal()
     languageChanged = Signal()
 
@@ -43,7 +51,7 @@ class App(QObject):
         self.cfg, self.printer, self.force_night = cfg, printer, force_night
         self._themes = load_themes()
         if cfg.data["theme"] not in self._themes:
-            cfg.data["theme"] = "atelier"
+            cfg.data["theme"] = DEFAULTS["theme"]
         self._cur = 0
         self._now = datetime.now()
         t = QTimer(self)
@@ -86,7 +94,7 @@ class App(QObject):
         return QUrl.fromLocalFile(p).toString() if p and os.path.isfile(p) else ""
 
     theme = Property("QVariantMap", lambda self: self._themes[self.cfg.data["theme"]], notify=themeChanged)
-    themes = Property("QVariantList", lambda self: sorted(self._themes.values(), key=lambda t: (t["order"], t["name"])), constant=True)
+    themes = Property("QVariantList", lambda self: sorted(self._themes.values(), key=lambda t: (t["order"], t["name"])), notify=themesChanged)
     icons = Property("QVariantMap", lambda self: ICONS, constant=True)
     pages = Property("QVariantList", _pages, constant=True)
     quick = Property("QVariantList", lambda self: self.cfg.data["quick"], constant=True)
@@ -119,8 +127,55 @@ class App(QObject):
 
     @Slot(str)
     def setTheme(self, tid):
-        self.cfg.set("theme", tid)
+        if tid == WATCHED:
+            self.cfg.data["theme"] = tid    # un aperçu ne s'enregistre pas
+        else:
+            self.cfg.set("theme", tid)
         self.themeChanged.emit()
+
+    def theme_of(self, tid):
+        return self._themes.get(tid)
+
+    def reloadThemes(self):
+        watched = self._themes.get(WATCHED)
+        self._themes = load_themes()
+        if watched:
+            self._themes[WATCHED] = watched
+        self.themesChanged.emit()
+
+    def showTheme(self, raw, folder=""):
+        """Aperçu d'un thème brut (dict), sans rien enregistrer. Renvoie (erreurs, avertissements)."""
+        t, errors, warns = complete(raw, WATCHED, folder)
+        if not errors:
+            self._themes[WATCHED] = t
+            self.cfg.data["theme"] = WATCHED
+            self.themesChanged.emit()
+            self.themeChanged.emit()
+        return errors, warns
+
+    def watchTheme(self, path):
+        """Suit un fichier de thème : chaque enregistrement se voit aussitôt."""
+        seen = [None]
+
+        def look():
+            try:
+                m = os.stat(path).st_mtime_ns
+                if m == seen[0]:
+                    return
+                seen[0] = m
+                with open(path, encoding="utf-8") as f:
+                    errors, warns = self.showTheme(json.load(f), os.path.dirname(os.path.abspath(path)))
+            except (OSError, ValueError) as e:
+                errors, warns = [str(e)], []
+            for x in errors + warns:
+                print("thème :", x, flush=True)
+            if errors:
+                self.printer.toast.emit(errors[0], "error")
+        self._watch = QTimer(self)
+        self._watch.setInterval(300)
+        self._watch.timeout.connect(look)
+        self._watch.start()
+        look()
 
     @Slot(int)
     def setRotation(self, r):
@@ -156,12 +211,40 @@ class App(QObject):
             self.changed.emit()
 
 
+def create_screen(cfg, night=False):
+    """Construit l'interface complète sans l'afficher : « view » est une QQuickView prête à montrer ou à intégrer.
+
+    Sert au programme, aux tests, et aux outils qui veulent un aperçu fidèle (créateur de thèmes).
+    Garder l'objet renvoyé aussi longtemps que la vue.
+    """
+    for f in sorted(os.listdir(os.path.join(HERE, "assets"))):
+        if f.endswith(".ttf"):
+            QFontDatabase.addApplicationFont(os.path.join(HERE, "assets", f))
+    camera.register()
+    scenery.register()
+    s = SimpleNamespace(cfg=cfg, printer=Printer(cfg.data, own_presets="presets" in cfg.user))
+    s.ui = App(cfg, s.printer, night)
+    s.updater, s.wifi = Updater(cfg, s.printer), Wifi()
+    s.calibration, s.camera, s.catalog = Calibration(s.printer), camera.Camera(cfg, s.printer), Catalog(cfg, s.ui)
+    for sig in (s.updater.changed, s.calibration.changed, s.calibration.meshChanged, s.camera.changed, s.wifi.changed, s.catalog.changed):
+        s.ui.languageChanged.connect(sig)
+    s.view = QQuickView()
+    s.view.setTitle(APP_NAME)
+    s.view.engine().addImportPath(os.path.join(HERE, "qml"))
+    for name, obj in (("app", s.ui), ("pr", s.printer), ("upd", s.updater), ("net", s.wifi), ("cal", s.calibration), ("cam", s.camera),
+                      ("shop", s.catalog)):
+        s.view.rootContext().setContextProperty(name, obj)
+    s.view.setResizeMode(SIZE_ROOT)
+    s.view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
+    return s
+
+
 def main():
     ap = argparse.ArgumentParser(description=f"{APP_NAME} {VERSION}")
     ap.add_argument("--config", help="chemin du config.json")
     ap.add_argument("--host", help="adresse Moonraker, ex. 192.168.1.50 ou 192.168.1.50:7125")
     ap.add_argument("--size", help="mode fenêtre, ex. 800x480 ou 480x800")
-    ap.add_argument("--theme")
+    ap.add_argument("--theme", help="identifiant d'un thème, ou fichier .json suivi en direct pendant qu'on le modifie")
     ap.add_argument("--night", action="store_true", help="force le mode nuit")
     a = ap.parse_args()
 
@@ -171,44 +254,21 @@ def main():
     if a.host:
         h, _, p = a.host.partition(":")
         cfg.data["printers"] = [{"name": h, "host": h, "port": int(p or 7125)}]
-    if a.theme:
+    watched = a.theme if a.theme and a.theme.endswith(".json") else ""
+    if a.theme and not watched:
         cfg.data["theme"] = a.theme
 
     qapp = QGuiApplication(sys.argv[:1])
-    for f in sorted(os.listdir(os.path.join(HERE, "assets"))):
-        if f.endswith(".ttf"):
-            QFontDatabase.addApplicationFont(os.path.join(HERE, "assets", f))
     if cfg.data["hide_cursor"] and not a.size:
         qapp.setOverrideCursor(BLANK_CURSOR)
 
-    printer = Printer(cfg.data, own_presets="presets" in cfg.user)
-    ui = App(cfg, printer, a.night)
-    upd = Updater(cfg, printer)
-    upd.restart.connect(qapp.quit)      # systemd relance aussitôt la nouvelle version
-    camera.register()
-    scenery.register()
-    view = QQuickView()
-    view.setTitle(APP_NAME)
-    view.engine().addImportPath(os.path.join(HERE, "qml"))
-    ui.languageChanged.connect(upd.changed)
-    cal = Calibration(printer)
-    ui.languageChanged.connect(cal.changed)
-    ui.languageChanged.connect(cal.meshChanged)
-    cam = camera.Camera(cfg, printer)
-    ui.languageChanged.connect(cam.changed)
-    net = Wifi()
-    ui.languageChanged.connect(net.changed)
-    ctx = view.rootContext()
-    ctx.setContextProperty("app", ui)
-    ctx.setContextProperty("pr", printer)
-    ctx.setContextProperty("upd", upd)
-    ctx.setContextProperty("net", net)
-    ctx.setContextProperty("cal", cal)
-    ctx.setContextProperty("cam", cam)
-    view.setResizeMode(SIZE_ROOT)
-    view.setSource(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
+    scr = create_screen(cfg, night=a.night)
+    ui, printer, view = scr.ui, scr.printer, scr.view
+    scr.updater.restart.connect(qapp.quit)      # systemd relance aussitôt la nouvelle version
     if view.status() == VIEW_ERROR:
         sys.exit("Interface QML illisible (voir les messages ci-dessus).")
+    if watched:
+        ui.watchTheme(watched)
     if a.size:
         w, h = (int(v) for v in a.size.lower().split("x"))
         view.resize(w, h)
@@ -222,6 +282,6 @@ def main():
     print(f"{APP_NAME} {VERSION} (Qt{QT})")
     # la vue doit disparaître avant les objets qu'elle affiche
     code = qapp.exec() if QT == 6 else qapp.exec_()
-    cam._stop()
-    del view
+    scr.camera._stop()
+    del view, scr.view
     sys.exit(code)

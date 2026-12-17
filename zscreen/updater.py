@@ -131,7 +131,7 @@ class Updater(QObject):
             with open(PENDING, "w", encoding="utf-8") as f:
                 f.write(old + "\n")
             git("merge", "--ff-only", "--quiet", "origin/main")
-            os.sync()                   # survit à une coupure de courant
+            getattr(os, "sync", int)()                   # survit à une coupure de courant
             self._done.emit("restart", self._version, "")
         except Exception as e:
             if os.path.exists(PENDING):
