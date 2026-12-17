@@ -82,4 +82,5 @@ def run(i=0):
 
 QTimer.singleShot(800, run)
 q.exec()
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+os._exit(bool(bad))                   # sans démonter l'interface : ce serait une pluie de faux messages d'erreur
