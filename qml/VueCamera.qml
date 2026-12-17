@@ -11,11 +11,12 @@ Rectangle {
     Btn { id: back; x: 10; y: 6; width: ui.portrait ? 110 : 130; height: 46; icon: "chevron-left"; label: L.tr("Back"); onClicked: ui.camera = false }
     Btn { id: stop; anchors.right: parent.right; anchors.rightMargin: 10; y: 6; width: 108; height: 46; kind: "danger"; visible: ui.usable
           label: L.tr("Stop"); icon: "alert-octagon"; size: 16; iconSize: 20; onClicked: pr.emergencyStop() }
+    LightKey { id: bulb; visible: pr.light && ui.usable; anchors.right: stop.left; anchors.rightMargin: 10; y: 6 }
     Choice {
         readonly property bool below: ui.portrait
         visible: cam.names.length > 1
         x: below ? 10 : back.x + back.width + 14; y: below ? 64 : 6
-        width: below ? parent.width - 20 : stop.x - x - 14; keyHeight: 46; size: 16
+        width: below ? parent.width - 20 : (bulb.visible ? bulb.x : stop.x) - x - 14; keyHeight: 46; size: 16
         options: cam.names.slice(0, 4).map(function (n, i) { return { label: n, value: i } })
         value: cam.current; onPicked: function (i) { cam.select(i) }
     }

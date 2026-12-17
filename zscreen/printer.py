@@ -140,6 +140,7 @@ class Printer(QObject):
         self._fil, self._fil_restore = {"stage": "idle"}, None
         self._objs, self._step, self._min_extrude = [], 50, 170.0
         self._gcodes, self._web_presets, self.settings = {}, [], {}
+        self._light_src = ""
         self._thumb = ""
         self._last_err = ("", 0.0)
         self.saving = False              # SAVE_CONFIG demandé depuis cet écran
@@ -297,9 +298,33 @@ class Printer(QObject):
             if n in have:
                 label = have[n].replace("_", " ")
                 # une macro qui pose elle-même ses questions à l'écran n'est pas confirmée deux fois
-                out.append({"name": have[n], "label": label[:1].upper() + label[1:].lower().replace(" pei", " PEI"),
+                out.append({"name": have[n], "label": re.sub(r"\bpei\b", "PEI", label[:1].upper() + label[1:].lower(), flags=re.I),
                             "ask": "action:prompt" not in self._gcodes.get(n, "")})
         return out[:2]
+
+    def _light_macro(self):
+        have = {o[12:].upper(): o[12:] for o in self._objs if o.startswith("gcode_macro ")}
+        return next((have[n.upper()] for n in self.cfg["light_macros"] if n.upper() in have), "")
+
+    def _light_source(self):
+        """Sortie pilotée par la macro de lumière : elle dit si c'est allumé, et à combien."""
+        text = self._gcodes.get(self._light_macro().upper(), "")
+        for kind, pat in ((r"output_pin|pwm_tool", r"^\s*SET_PIN\s+(?:.*\s)?PIN=(\w+)"), (r"neopixel|dotstar|led|pca\w+", r"^\s*SET_LED\s+(?:.*\s)?LED=(\w+)")):
+            m = re.search(pat, text, re.M | re.I)
+            if m:
+                for o in self._objs:
+                    if re.fullmatch(rf"({kind}) {re.escape(m.group(1))}", o, re.I):
+                        return o
+        return ""
+
+    def _light_level(self):
+        """De 0 à 1 ; -1 si la machine ne le dit pas."""
+        st = self._raw.get(self._light_src) or {}
+        if "value" in st:
+            return float(st["value"])
+        if st.get("color_data"):
+            return max((float(x) for led in st["color_data"] for x in led), default=0.0)
+        return -1.0
 
     def _fil_heats(self, action):
         """Vrai si la macro règle elle-même la température de la buse."""
@@ -323,6 +348,9 @@ class Printer(QObject):
         def settings(r, _e):
             st = ((r or {}).get("status") or {}).get("configfile", {}).get("settings", {})
             self._build_structure(sub, st)
+            self._light_src = self._light_source()
+            if self._light_src:
+                sub[self._light_src] = None
             self.mr.call("printer.objects.subscribe", {"objects": sub}, subscribed)
 
         def subscribed(r, e):
@@ -557,6 +585,7 @@ class Printer(QObject):
             "homed": homed, "allHomed": all(a in homed for a in "xyz"),
             "canExtrude": bool(r.get("extruder", {}).get("can_extrude")),
             "temps": temps,
+            "light": self._light_level(),
             "busy": r.get("idle_timeout", {}).get("state") == "Printing" and not active,
         }
         self.changed.emit()
@@ -615,6 +644,7 @@ class Printer(QObject):
     presets = Property("QVariantList", lambda self: self._presets, notify=presetsChanged)
     materials = Property("QVariantList", _materials, notify=presetsChanged)
     moveMacros = Property("QVariantList", _move_macros, notify=presetsChanged)
+    light = Property(bool, lambda self: bool(self._light_macro()), notify=presetsChanged)
     minExtrude = Property(float, lambda self: self._min_extrude, notify=presetsChanged)
     macrosHeat = Property(bool, lambda self: self._fil_heats("load") and self._fil_heats("unload"), notify=presetsChanged)
     prompt = Property("QVariantMap", lambda self: self._prompt, notify=promptChanged)
@@ -650,6 +680,11 @@ class Printer(QObject):
     @Slot(str)
     def gcode(self, script):
         self._send("printer.gcode.script", {"script": script})
+
+    @Slot()
+    def toggleLight(self):
+        if self._light_macro():
+            self.gcode(self._light_macro())
 
     @Slot(str, float)
     def setTemp(self, short, target):

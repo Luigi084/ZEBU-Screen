@@ -51,6 +51,7 @@ ICONS = {
     "swap-horizontal": "\U000f04e1",
     "video": "\U000f0567",
     "lightbulb": "\U000f0335",
+    "lightbulb-on": "\U000f06e8",
     "file-outline": "\U000f0224",
     "refresh": "\U000f0450",
     "translate": "\U000f05ca",

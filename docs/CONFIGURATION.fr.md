@@ -36,6 +36,7 @@ Ne mettre que ce que l'on veut changer, puis `zebu-screen relancer`.
 | `filament` | Page Filament. `load_macro` et `unload_macro` : vos macros (`LOAD_FILAMENT`, `UNLOAD_FILAMENT` et noms courants détectés seuls). Sans macro : `load_mm`, `purge_mm`, `unload_mm`, `speed`, `purge_speed`. `temps` : température de chargement par matière, si le préchauffage est trop froid pour extruder |
 | `camera` | `{"name": "", "print": false, "fps": 10}` : caméra affichée, visible ou non pendant l'impression, images par seconde. Réglable à l'écran. Les caméras viennent de Moonraker (celles de Fluidd et Mainsail), avec leur rotation. Pour une autre, ajouter `"camera": "http://…"` à la machine dans `printers` : flux MJPEG ou image JPEG |
 | `mesh_gcode` | Commande de mesure du plateau, par exemple une de vos macros. Vide : `BED_MESH_CALIBRATE`, avec `METHOD=scan` pour une sonde Eddy |
+| `light_macros` | Macro lancée par le bouton de la lumière : la première que la machine possède. Par défaut : `TOGGLE_LED` et ses variantes. L'ampoule suit la sortie (`SET_PIN`) ou la LED (`SET_LED`) que la macro commande |
 | `move_macros` | Macros ajoutées dans Déplacer si la machine les possède (2 au plus). Par défaut : `CHANGEMENT_PEI` et ses variantes |
 | `hidden_macros` | Macros à masquer, en plus de celles qui commencent par `_` |
 | `move_speed`, `move_speed_z`, `extrude_speed` | Vitesses des déplacements manuels, en mm/s |

@@ -87,7 +87,7 @@ try:
     check("premier lancement : langue demandée puis appliquée", ui.language == "fr" and not ui.askLanguage
           and pr.heaters[0]["label"] == "Buse" and bool(find(v, "Réglages")))
     check("connexion, imprimante prête", st()["state"] == "standby")
-    check("macros internes cachées", all(not m["name"].startswith("_") for m in pr.macros) and len(pr.macros) == (6 if NOMAC else 8))
+    check("macros internes cachées", all(not m["name"].startswith("_") for m in pr.macros) and len(pr.macros) == (7 if NOMAC else 9))
 
     QTest.mousePress(v, LEFT, NOMOD, at(find(v, "Origines")))
     QTest.qWait(150)

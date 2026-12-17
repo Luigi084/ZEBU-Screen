@@ -20,6 +20,7 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - Chargement et déchargement du filament, buse chauffée d'abord.
 - Maillage du plateau en 3D et input shaper, mesurés et enregistrés depuis l'écran.
 - Caméra de Fluidd ou Mainsail, à côté de la pièce pendant l'impression et en grand d'un appui.
+- Lumière : un bouton apparaît dans le bandeau si Klipper a une macro [`TOGGLE_LED`](#macros-reconnues).
 - Wi-Fi réglable depuis l'écran (NetworkManager), clavier compris.
 - Fenêtres `action:prompt` des macros.
 
@@ -39,6 +40,83 @@ L'écran bascule aussitôt. Tant que vous ne l'avez pas adopté, un redémarrage
 | `zebu-screen retour` | revenir à KlipperScreen |
 | `zebu-screen journal` | voir les messages |
 | `~/ZEBU-Screen/install.sh --uninstall` | tout retirer |
+
+## Macros reconnues
+
+Rien à régler dans ZEBU Screen : si la macro existe dans Klipper, même dans un fichier à part, le bouton apparaît. Majuscules ou minuscules, peu importe.
+
+| Macro | Ce qui apparaît |
+|---|---|
+| `TOGGLE_LED` | Bouton de la lumière, dans le bandeau et sur la caméra en grand |
+| `CHANGEMENT_PEI` (ou `CHANGER_PEI`, `CHANGE_PEI`) | Bouton dans Déplacer, pour recalibrer après un changement de plaque |
+| `PREHEAT_PLA`, `PREHEAT_PETG`… (ou `PRECHAUFFE_…`) | Boutons de préchauffage, un par macro |
+| `LOAD_FILAMENT`, `UNLOAD_FILAMENT` (ou `CHARGER_FILAMENT`, `RETIRER_FILAMENT`) | Utilisées par la page Filament |
+
+Vos macros portent un autre nom ? Indiquez-le dans les [réglages](docs/CONFIGURATION.fr.md). Les autres macros restent dans la page Macros.
+
+### Lumière : `TOGGLE_LED`
+
+Chaque appui lance la macro. L'ampoule s'allume avec la lumière, et le trait dessous indique l'intensité, même si elle change depuis Fluidd ou une autre macro. Pour cela, la macro doit contenir elle-même `SET_PIN PIN=…` ou `SET_LED LED=…`.
+
+<details>
+<summary>Exemple à copier : 30, 60, 100 %, puis éteint</summary>
+
+```
+[output_pin caselight]
+pin: PA0                # la sortie de votre carte
+pwm: true
+value: 0.3              # intensité au démarrage
+shutdown_value: 0
+cycle_time: 0.0025
+
+[gcode_macro TOGGLE_LED]
+description: Lumière : 30, 60, 100 %, puis éteint
+gcode:
+    {% set v = printer['output_pin caselight'].value %}
+    {% if v < 0.15 %}
+        SET_PIN PIN=caselight VALUE=0.3
+    {% elif v < 0.45 %}
+        SET_PIN PIN=caselight VALUE=0.6
+    {% elif v < 0.8 %}
+        SET_PIN PIN=caselight VALUE=1
+    {% else %}
+        SET_PIN PIN=caselight VALUE=0
+    {% endif %}
+```
+
+</details>
+
+### Changement de plaque : `CHANGEMENT_PEI`
+
+ZEBU Screen ne fait que lancer votre macro : c'est elle qui contient la calibration adaptée à votre sonde. Si elle pose une question avec `action:prompt`, la fenêtre s'affiche à l'écran. Sinon, ZEBU Screen demande une confirmation avant de la lancer.
+
+<details>
+<summary>Exemple à adapter : question à l'écran, puis nouveau maillage</summary>
+
+```
+[respond]
+
+[gcode_macro CHANGEMENT_PEI]
+description: Recalibre après un changement de plaque
+gcode:
+    RESPOND TYPE=command MSG="action:prompt_begin Changement de PEI"
+    RESPOND TYPE=command MSG="action:prompt_text Plaque propre et bien à plat ?"
+    RESPOND TYPE=command MSG="action:prompt_footer_button Annuler|RESPOND TYPE=command MSG=action:prompt_end|secondary"
+    RESPOND TYPE=command MSG="action:prompt_footer_button Lancer|_PEI_START|primary"
+    RESPOND TYPE=command MSG="action:prompt_show"
+
+[gcode_macro _PEI_START]
+gcode:
+    RESPOND TYPE=command MSG="action:prompt_end"
+    G28
+    M190 S60                # température habituelle de votre plateau
+    BED_MESH_CALIBRATE      # ajoutez avant la calibration de votre sonde, si besoin
+    SAVE_CONFIG             # enregistre et redémarre Klipper
+```
+
+`[respond]` ne doit figurer qu'une fois dans votre configuration.
+
+</details>
 
 ## Mises à jour
 

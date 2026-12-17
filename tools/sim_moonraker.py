@@ -75,6 +75,19 @@ REAL = {"CHANGEMENT_PEI": "\nRESPOND TYPE=command MSG=\"action:prompt_begin Chan
         "UNLOAD_FILAMENT": "\n M109 S230\nM83\nG1 E-150 F700\nM109 S0"}
 
 
+LIGHT = """
+{% set v = printer['output_pin caselight'].value %}
+{% if v < 0.15 %}
+    SET_PIN PIN=caselight VALUE=0.3
+{% elif v < 0.45 %}
+    SET_PIN PIN=caselight VALUE=0.6
+{% elif v < 0.8 %}
+    SET_PIN PIN=caselight VALUE=1
+{% else %}
+    SET_PIN PIN=caselight VALUE=0
+{% endif %}"""
+
+
 def bed(seed, n=7):
     """Relief plausible : pente, creux central et un peu de bruit."""
     out = []
@@ -111,6 +124,7 @@ class Sim:
         self.speed, self.flow, self.fan, self.z, self.homed = 1.0, 1.0, 0.0, 0.0, ""
         self.pos, self.abs = [0.0, 0.0, 0.0], True
         self.hist = []
+        self.light = 0.3
         self.profiles, self.mesh, self.pending = {"default": bed(1), "chaud_70": bed(4)}, "default", False
         if a.state == "shutdown":
             self.emergency()
@@ -160,6 +174,8 @@ class Sim:
             st["bed_mesh"].update(profile_name=self.mesh, mesh_min=[10, 10], mesh_max=[195, 180], probed_matrix=m, mesh_matrix=smooth(m))
         for k, (t, tg, _m) in HEATERS.items():
             st[k] = {"temperature": round(t, 2), "target": tg, "power": 0.4 if tg else 0}
+        if "toggle_led" in MACROS:
+            st["output_pin caselight"] = {"value": self.light}
         st["extruder"]["can_extrude"] = HEATERS["extruder"][0] > 170
         for k, t in SENSORS.items():
             st[k] = {"temperature": t}
@@ -242,6 +258,8 @@ class Sim:
                           "footer_button Annuler|RESPOND TYPE=command MSG=action:prompt_end|secondary",
                           "footer_button Lancer|_PEI_LANCER BED=98.0 BUSE=100.0|primary", "show"):
                     await self.say("// action:prompt_" + x)
+            elif c == "TOGGLE_LED":
+                self.light = 0.3 if self.light < 0.15 else 0.6 if self.light < 0.45 else 1.0 if self.light < 0.8 else 0.0
             elif c == "CHANGER_PEI":
                 for x in ("begin Changement de plaque PEI", "text Posez la nouvelle plaque, buse propre, puis validez. La sonde sera recalibrée.",
                           "footer_button Annuler|RESPOND type=command msg=action:prompt_end|error",
@@ -417,6 +435,7 @@ async def main():
     ap.add_argument("--no-filament-macros", action="store_true")
     ap.add_argument("--real-macros", action="store_true", help="macros PREHEAT_* et LOAD_FILAMENT complètes")
     ap.add_argument("--bare", action="store_true", help="sans maillage ni accéléromètre")
+    ap.add_argument("--no-light", action="store_true", help="sans macro toggle_led")
     ap.add_argument("--cam", default="one", help="caméras : one, two, webrtc, video, off ou none")
     ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")
     ap.add_argument("--at", type=float, default=0.37)
@@ -426,6 +445,8 @@ async def main():
     if a.real_macros:
         MACROS.update({k: "" for k in REAL})
         BODY.update(REAL)
+    if not a.no_light:
+        MACROS["toggle_led"], BODY["toggle_led"] = "Lumiere chambre", LIGHT
     if a.no_filament_macros:
         del MACROS["CHARGER_FILAMENT"], MACROS["RETIRER_FILAMENT"]
     sim = Sim(a)

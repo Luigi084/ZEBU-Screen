@@ -8,6 +8,7 @@ Item {
     property string kind: "normal"          // normal | accent | danger
     property bool on: false                 // touche verrouillée enfoncée (choix actif)
     property bool vertical: false           // icône au-dessus du texte
+    property color tint: ink                // couleur de l'icône
     property int size: 18
     property int iconSize: vertical ? 28 : 24
     property bool repeat: false             // maintien = répétition
@@ -64,7 +65,7 @@ Item {
             verticalItemAlignment: Grid.AlignVCenter
             Ico {
                 visible: b.icon !== ""
-                name: b.icon; size: b.iconSize; color: b.ink
+                name: b.icon; size: b.iconSize; color: b.tint
             }
             Txt {
                 visible: b.label !== ""

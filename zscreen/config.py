@@ -38,6 +38,8 @@ DEFAULTS = {
     "mesh_gcode": "",               # commande de mesure du plateau ; vide : BED_MESH_CALIBRATE
     # macros affichées dans la page Déplacer quand la machine les possède (2 au plus)
     "move_macros": ["CHANGEMENT_PEI", "CHANGER_PEI", "CHANGE_PEI", "PEI_CHANGE"],
+    # interrupteur de la lumière, dans le bandeau : la première que la machine possède
+    "light_macros": ["TOGGLE_LED", "LED_TOGGLE", "TOGGLE_LIGHT", "LIGHT_TOGGLE", "TOGGLE_CASELIGHT", "TOGGLE_LED2"],
     # caméra : celle affichée (nom dans Fluidd), montrée pendant l'impression, images par seconde
     "camera": {"name": "", "print": False, "fps": 10},
     "hidden_macros": [],
