@@ -124,7 +124,7 @@ class Sim:
         self.speed, self.flow, self.fan, self.z, self.homed = 1.0, 1.0, 0.0, 0.0, ""
         self.pos, self.abs = [0.0, 0.0, 0.0], True
         self.hist = []
-        self.light, self.slow = 0.3, a.slow_macros
+        self.light, self.slow, self.feed = 0.3, a.slow_macros, (0, 0, 0.0)
         self.fans = {"fan_generic extraction": 0.0, "output_pin ventilo_carte": 0.0}
         self.profiles, self.mesh, self.pending = {"default": bed(1), "chaud_70": bed(4)}, "default", False
         if a.state == "shutdown":
@@ -182,6 +182,7 @@ class Sim:
             st[k] = {"temperature": t}
         for k, f in self.fans.items():
             st[k] = {"value": f} if k.startswith("output_pin") else {"speed": f, "rpm": round(f * 5200) if "extraction" in k else None}
+        st["motion_report"] = {"live_extruder_velocity": self.feed[2] if self.feed[0] <= time.time() < self.feed[1] else 0.0}
         st["heater_fan hotend_fan"] = {"speed": 1.0 if HEATERS["extruder"][0] > 50 else 0.0, "rpm": None}
         return st
 
@@ -237,6 +238,8 @@ class Sim:
                         self.pos[i] = v
             elif c == "M84":
                 self.homed = ""
+            elif c == "M400":
+                await asyncio.sleep(max(0.0, self.feed[1] - time.time()))
             elif c == "M106":
                 self.fan = num["S"] / 255
             elif c == "SET_FAN_SPEED":
@@ -283,7 +286,10 @@ class Sim:
                     HEATERS["extruder"][1] = 230
                     while HEATERS["extruder"][0] < 229:
                         await asyncio.sleep(0.1)
-                await asyncio.sleep(5 if self.slow else 0.5)
+                    await asyncio.sleep(2.5)        # M109 attend la stabilité ; le mouvement, lui, part en file
+                    self.feed = (time.time() + 0.3, time.time() + 5.3, 11.7 if c == "LOAD_FILAMENT" else -11.7)
+                else:
+                    await asyncio.sleep(0.5)
                 HEATERS["extruder"][1], self.fan = 0, 1.0
             elif c in MACROS:
                 await self.say(f"// {c} terminé")
@@ -346,6 +352,9 @@ class Sim:
         if m == "printer.objects.list":
             return {"objects": list(self.status()) + ["gcode_macro " + x for x in MACROS]}
         if m == "printer.objects.query":
+            if "configfile" not in p["objects"]:
+                now = self.status()
+                return {"status": {k: now.get(k, {}) for k in p["objects"]}}
             st = {k: {"max_temp": h[2]} for k, h in HEATERS.items()}
             st["extruder"]["max_extrude_only_distance"] = 50.0
             st["output_pin ventilo_carte"] = {"pwm": True, "scale": 255.0}
@@ -407,13 +416,27 @@ class Sim:
     async def client(self, ws):
         self.clients.add(ws)
         try:
-            async for raw in ws:
-                q = json.loads(raw)
+            # comme Klipper : le G-code s'exécute à la suite, mais les questions ont leur réponse pendant ce temps
+            lock, tasks = asyncio.Lock(), set()
+
+            async def answer(q):
                 try:
                     r = {"result": await self.rpc(q["method"], q.get("params") or {})}
                 except Exception as e:
                     r = {"error": {"code": 400, "message": str(e)}}
                 await ws.send(json.dumps({"jsonrpc": "2.0", "id": q["id"], **r}))
+
+            async def script(q):
+                async with lock:
+                    await answer(q)
+            async for raw in ws:
+                q = json.loads(raw)
+                if q["method"] == "printer.gcode.script":
+                    t = asyncio.create_task(script(q))
+                    tasks.add(t)
+                    t.add_done_callback(tasks.discard)
+                else:
+                    await answer(q)
         finally:
             self.clients.discard(ws)
 

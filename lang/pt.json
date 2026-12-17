@@ -232,5 +232,6 @@
  "%1 rpm": "%1 rpm",
  "Stop fan": "Parar",
  "Temperatures": "Temperaturas",
- "Fans": "Ventoinhas"
+ "Fans": "Ventoinhas",
+ "Temperature settling": "A estabilizar a temperatura"
 }

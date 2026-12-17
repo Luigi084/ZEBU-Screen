@@ -232,5 +232,6 @@
  "%1 rpm": "%1 U/min",
  "Stop fan": "Aus",
  "Temperatures": "Temperaturen",
- "Fans": "Lüfter"
+ "Fans": "Lüfter",
+ "Temperature settling": "Temperatur stabilisiert sich"
 }

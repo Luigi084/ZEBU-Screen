@@ -121,6 +121,7 @@ class Printer(QObject):
     promptChanged = Signal()
     thumbChanged = Signal()
     filamentChanged = Signal()
+    feedChanged = Signal()
     gcodeLine = Signal(str)
     webcams = Signal(object)         # liste de Moonraker, None au changement de machine
     presetsChanged = Signal()
@@ -144,6 +145,10 @@ class Printer(QObject):
         self._log = deque(maxlen=80)
         self._prompt, self._building = {}, {}
         self._fil, self._fil_restore = {"stage": "idle"}, None
+        self._feed, self._feed_asked = 0.0, 0.0
+        self._feed_clock = QTimer(self)  # vitesse réelle de l'extrudeur, demandée seulement pendant un chargement
+        self._feed_clock.setInterval(150)
+        self._feed_clock.timeout.connect(self._ask_feed)
         self._objs, self._step, self._min_extrude = [], 50, 170.0
         self._gcodes, self._web_presets, self.settings = {}, [], {}
         self._light_src = ""
@@ -661,6 +666,7 @@ class Printer(QObject):
     folder = Property(str, lambda self: self._dir, notify=filesChanged)
     thumb = Property(str, lambda self: self._thumb, notify=thumbChanged)
     filament = Property("QVariantMap", lambda self: self._fil, notify=filamentChanged)
+    feed = Property(float, lambda self: self._feed, notify=feedChanged)     # mm/s, négatif au déchargement
     presets = Property("QVariantList", lambda self: self._presets, notify=presetsChanged)
     materials = Property("QVariantList", _materials, notify=presetsChanged)
     moveMacros = Property("QVariantList", _move_macros, notify=presetsChanged)
@@ -744,7 +750,36 @@ class Printer(QObject):
         new = dict(kw, stage=stage)
         if new != self._fil:
             self._fil = new
+            if stage == "move":
+                self._feed_clock.start()
+            else:
+                self._feed_clock.stop()
+                self._set_feed(0.0)
             self.filamentChanged.emit()
+
+    def _set_feed(self, v):
+        v = round(v, 1)
+        if v != self._feed:
+            self._feed = v
+            self.feedChanged.emit()
+        if v and self._fil["stage"] == "move" and not self._fil["hot"]:
+            self._set_fil(**dict(self._fil, hot=True))
+
+    def _ask_feed(self):
+        now = time.monotonic()
+        if "motion_report" not in self._objs:       # Klipper ancien : on se fie à la température
+            if self._fil["hot"] or self._fil_flows(self._fil["target"]):
+                self._set_feed(6.0 if self._fil["action"] == "load" else -6.0)
+            return
+        if now - self._feed_asked < 2:              # une question à la fois
+            return
+
+        def got(res, _err):
+            self._feed_asked = 0.0
+            if self._fil["stage"] == "move":
+                self._set_feed((((res or {}).get("status") or {}).get("motion_report") or {}).get("live_extruder_velocity") or 0.0)
+        self._feed_asked = now
+        self.mr.call("printer.objects.query", {"objects": {"motion_report": ["live_extruder_velocity"]}}, got)
 
     def _fil_macro(self, action):
         own = self.cfg["filament"][f"{action}_macro"]
@@ -784,8 +819,6 @@ class Printer(QObject):
         f = self._fil
         if f["stage"] not in ("heat", "move"):
             return
-        if f["stage"] == "move" and not f["hot"] and self._fil_flows(f["target"]):
-            self._set_fil(**dict(f, hot=True))
         if self._s.get("state") in ("printing", "error", "offline", "starting"):
             self._set_fil("idle")
             return
@@ -804,14 +837,15 @@ class Printer(QObject):
             target = max((float(x) for x in re.findall(r"^\s*M10[49]\s[^;\n]*?S(\d+(?:\.\d+)?)|^\s*SET_HEATER_TEMPERATURE\s+HEATER=extruder\s+TARGET=(\d+)", text, re.M | re.I)
                           for x in x if x), default=0.0)
         self._fil_since = time.monotonic()
-        self._set_fil("move", action=action, target=target, hot=not heats)
+        self._set_fil("move", action=action, target=target, hot=False)
 
         def after(_res, err):
             if err:
                 self._error(err)
             if self._fil["stage"] == "move":
                 self._set_fil(*(("idle",) if err else ("done",)), **({} if err else {"action": action}))
-        script = self._fil_script(action)
+        # M400 : sans lui, Klipper dit « fini » dès que le mouvement est en file, alors que le filament bouge encore
+        script = self._fil_script(action) + "\nM400"
         if self._fil_restore and self._fil_macro(action):
             temp, fan = self._fil_restore
             script += f"\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET={temp:g}\nM106 S{round(fan * 2.55)}"
@@ -842,7 +876,7 @@ class Printer(QObject):
             return out
         moves = feed(c["load_mm"], c["speed"]) + feed(c["purge_mm"], c["purge_speed"]) if action == "load" else \
             feed(8, c["purge_speed"]) + feed(-c["unload_mm"], c["speed"] * 2)   # petite purge : évite le bouchon
-        return "\n".join(["SAVE_GCODE_STATE NAME=_zebu_filament", "M83", *moves, "M400",
+        return "\n".join(["SAVE_GCODE_STATE NAME=_zebu_filament", "M83", *moves,
                           "RESTORE_GCODE_STATE NAME=_zebu_filament"])
 
     @Slot(float)

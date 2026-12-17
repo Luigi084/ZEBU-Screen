@@ -5,6 +5,7 @@
 import os
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from capture import A, build, errors                             # noqa: E402
@@ -81,15 +82,19 @@ try:
             check("la macro chauffe : poulies arrêtées, température lue dans la macro", pr.filament["stage"] == "move" and not pr.filament["hot"]
                   and pr.filament["target"] == 230 and not f._v["running"] and says("La buse chauffe à 230°"))
             check("filament engagé, pas plus bas", f.tip() == f.GEAR_Y + 6)
-        check(f"{label} : buse chaude, les poulies tournent", until(lambda: f._v["running"]) and pr.s["temps"]["extruder"]["t"] >= 225)
-        a, t = f.tip(), f._t
+        check("température atteinte mais pas stable : annoncé, poulies arrêtées", until(lambda: says("Stabilisation de la température")) and not f._v["running"])
+        check(f"{label} : les poulies partent quand l'extrudeur bouge vraiment", until(lambda: f._v["running"]) and abs(pr.feed) == 11.7 and pr.filament["stage"] == "move")
+        began = time.monotonic()
+        a, t = f.tip(), f._travel
         QTest.qWait(700)
         if action == "load":
-            check("le filament descend", f.tip() > a and f._t > t)
+            check("le filament descend", f.tip() > a and f._travel > t)
             check("puis coule sous la buse", until(f.flowing, 5000))
         else:
-            check("le filament remonte", f.tip() < a and not f.flowing())
-        check("fin : retour au choix", until(lambda: pr.filament["stage"] == "done", 9000) and not f._v["running"])
+            check("le filament remonte", f.tip() < a and f._travel < t and not f.flowing())
+        done = until(lambda: pr.filament["stage"] == "done", 9000)
+        lasted = time.monotonic() - began
+        check(f"fin : avec l'extrudeur, pas avant ({lasted:.1f} s pour 5)", done and 4.3 < lasted < 6 and not f._v["running"])
     tap("Retour")
 
     tap("Chauffe")

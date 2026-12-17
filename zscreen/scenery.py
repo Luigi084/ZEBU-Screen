@@ -113,26 +113,47 @@ class Feed(Moving):
 
     Dessiné dans un cadre de 240 x 340, agrandi à la taille de l'élément.
     """
-    start = {"action": "load", "heat": 0.0, "filament": QColor("white"), "hot": QColor("orange"), "metal": QColor("gray"), "plate": QColor("black"),
-             "inner": QColor("black"), "ink": QColor("white")}
+    start = {"action": "load", "active": False, "speed": 0.0, "heat": 0.0, "filament": QColor("white"), "hot": QColor("orange"), "metal": QColor("gray"),
+             "plate": QColor("black"), "inner": QColor("black"), "ink": QColor("white")}
     period = 50
     W, H, CX = 240.0, 340.0, 120.0
     GEAR_Y, PITCH, TEETH = 92.0, 33.0, 16
     BLOCK, TIP, FLOOR = 214.0, 286.0, 331.0     # haut du bloc chauffant, pointe de la buse, sol
-    SPEED = 46.0                                # unités du cadre par seconde
 
-    def _restart(self):
-        self._t = 0.0
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._reset()
+
+    def _reset(self):
+        load = self._v["action"] == "load"
+        self._travel = 0.0                      # chemin des poulies, négatif vers le haut
+        self._tip = self.GEAR_Y + 6 if load else self.TIP
+        self._melted = 0.0                      # secondes de coulée
+
+    def _begin(self):
+        if self._v["active"]:
+            self._reset()
+
+    def _pace(self):
+        """Vitesse réelle de l'extrudeur (mm/s) → unités du cadre par seconde, dans des limites agréables à l'œil."""
+        v = self._v["speed"]
+        return math.copysign(max(26.0, min(90.0 if v > 0 else 60.0, abs(v) * (6 if v > 0 else 3.5))), v) if v else 0.0
+
+    def _step(self):
+        t = self._t
+        super()._step()
+        dt = self._t - t
+        d = self._pace() * dt
+        self._travel += d
+        if d > 0 and self._tip >= self.TIP:
+            self._melted += dt
+        self._tip = max(-20.0, min(self.TIP, self._tip + d))
 
     def tip(self):
-        """Bout du filament : il descend jusqu'à la buse, ou remonte et disparaît en boucle."""
-        run = self.SPEED * self._t
-        if self._v["action"] == "load":
-            return min(self.TIP, self.GEAR_Y + 6 + run)
-        return self.TIP - 14 - run % (self.TIP + 60)
+        return self._tip
 
     def flowing(self):
-        return self._v["action"] == "load" and self.tip() >= self.TIP
+        return self._v["running"] and self._v["speed"] > 0 and self._tip >= self.TIP
 
     def paint(self, p):
         v, cx = self._v, self.CX
@@ -164,19 +185,16 @@ class Feed(Moving):
         box(cx - 4, self.BLOCK + 48, 8, self.TIP - self.BLOCK - 48, v["inner"])
 
         self._strand(p)
-        turn = self.SPEED * self._t / self.PITCH * (1 if v["action"] == "load" else -1)
+        turn = self._travel / self.PITCH
         self._gear(p, cx - self.PITCH - 7, turn)
         self._gear(p, cx + self.PITCH + 7, -turn + math.pi / self.TEETH)
-        if self.flowing():
+        if self._melted:
             self._melt(p)
 
     def _strand(self, p):
         v, cx, tip = self._v, self.CX, self.tip()
         melt = self.BLOCK + 8                               # plus bas, il est fondu
-        way = 1 if v["action"] == "load" else -1
         soft = blend(v["filament"], v["hot"], 0.75)
-        fade = min(1.0, self.SPEED * self._t % (self.TIP + 60) / 18) if way < 0 else 1.0
-        p.setOpacity(fade if self._v["running"] else 1.0)
         if tip > 0:
             p.setBrush(v["filament"])
             p.drawRect(QRectF(cx - 6.5, 0, 13, min(tip, melt)))
@@ -187,13 +205,12 @@ class Feed(Moving):
                 p.drawRect(QRectF(cx - 3, self.BLOCK + 49, 6, tip - self.BLOCK - 49))
         shine = blend(v["filament"], QColor(255, 255, 255) if v["filament"].lightnessF() < 0.6 else QColor(0, 0, 0), 0.35)
         p.setPen(QPen(shine, 2.2))                          # stries : on voit le filament avancer
-        y = (way * self.SPEED * self._t) % 17 - 17
+        y = self._travel % 17 - 17
         while y < min(tip, melt) - 5:
             if y > 0:
                 p.drawLine(QPointF(cx - 5.2, y + 4), QPointF(cx + 5.2, y))
             y += 17
         p.setPen(NO_PEN)
-        p.setOpacity(1.0)
 
     def _gear(self, p, x, a):
         v, y, n = self._v, self.GEAR_Y, self.TEETH
@@ -217,7 +234,7 @@ class Feed(Moving):
     def _melt(self, p):
         """Le fil qui coule sous la buse, puis s'enroule en petit tas."""
         v, cx = self._v, self.CX
-        t = self._t - (self.TIP - self.GEAR_Y - 6) / self.SPEED
+        t = self._melted
         end = min(self.FLOOR, self.TIP + 60 * t)
         hot = blend(v["filament"], v["hot"], 0.75)
         if end >= self.FLOOR:
@@ -229,6 +246,9 @@ class Feed(Moving):
                 rx = (13 + 25 * grown) * (1 - i / (rows + 1.2))
                 p.drawEllipse(QPointF(cx + 2.5 * math.sin(i * 2.4), self.FLOOR - 1 - i * 6.5), rx, 5.5)
             end -= 5 + (rows - 1) * 6.5
+        if not self.flowing():                              # plus rien ne sort : il reste le tas
+            p.setPen(NO_PEN)
+            return
         path, y = QPainterPath(QPointF(cx, self.TIP - 1)), self.TIP
         while y < end:
             y = min(end, y + 3)
@@ -240,7 +260,9 @@ class Feed(Moving):
         p.setBrush(NO_BRUSH)
         p.drawPath(path)
 
-    action = prop(str, "action", _restart)
+    action = prop(str, "action", _reset)
+    active = prop(bool, "active", _begin)
+    speed = prop(float, "speed")
     heat = prop(float, "heat")
     filament = prop(QColor, "filament")
     hot = prop(QColor, "hot")

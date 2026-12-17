@@ -232,5 +232,6 @@
  "%1 rpm": "%1 tr/min",
  "Stop fan": "Arrêt",
  "Temperatures": "Températures",
- "Fans": "Ventilateurs"
+ "Fans": "Ventilateurs",
+ "Temperature settling": "Stabilisation de la température"
 }

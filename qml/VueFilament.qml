@@ -72,6 +72,7 @@ Item {
         visible: v.working
         y: head.height + 12; width: parent.width; height: parent.height - y
         readonly property bool heating: v.f.stage === "heat" || (v.f.stage === "move" && !v.f.hot)
+        readonly property bool settling: v.f.stage === "move" && !v.f.hot && goal > 0 && (v.nozzle.t || 0) >= goal - 2
         readonly property real goal: v.f.target > 0 ? v.f.target : v.nozzle.target || 0
         Feed {
             id: feed
@@ -79,7 +80,7 @@ Item {
             readonly property real h: v.p ? run.height * 0.62 : run.height
             width: Math.round(w * ui.u); height: Math.round(h * ui.u); scale: 1 / ui.u; transformOrigin: Item.TopLeft
             action: v.f.action || "load"
-            running: v.working && !run.heating && !ui.asleep
+            active: v.working; speed: pr.feed; running: pr.feed !== 0 && !ui.asleep     // suit l'extrudeur, pas la consigne
             heat: run.heating ? Math.min(1, Math.max(0, ((v.nozzle.t || 0) - 30) / Math.max(1, (run.goal || 200) - 30))) : 1
             filament: app.theme.accent; hot: app.theme.hot; metal: app.theme.line; plate: app.theme.raised; inner: app.theme.bg; ink: app.theme.muted
         }
@@ -87,7 +88,7 @@ Item {
             x: v.p ? 0 : feed.w + 18; width: parent.width - x; spacing: 16
             y: v.p ? feed.h + 14 : Math.max(0, (parent.height - height) / 2)
             Txt { width: parent.width; horizontalAlignment: v.p ? Text.AlignHCenter : Text.AlignLeft; wrapMode: Text.Wrap; maximumLineCount: 2; bold: true; size: 26
-                  text: !run.heating ? (v.f.action === "load" ? L.tr("Loading filament") : L.tr("Unloading filament"))
+                  text: run.settling ? L.tr("Temperature settling") : !run.heating ? (v.f.action === "load" ? L.tr("Loading filament") : L.tr("Unloading filament"))
                       : run.goal > 0 ? L.tr("Nozzle heating to %1°", Math.round(run.goal)) : L.tr("Nozzle heating") }
             Rectangle {
                 width: parent.width; height: 14; radius: 7; color: app.theme.raised
