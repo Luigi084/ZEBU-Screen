@@ -226,5 +226,11 @@
  "No Internet connection, or GitHub does not answer.": "Keine Internetverbindung, oder GitHub antwortet nicht.",
  "The catalogue is not published yet.": "Der Katalog ist noch nicht veröffentlicht.",
  "The catalogue is unreadable.": "Der Katalog ist nicht lesbar.",
- "This catalogue needs a newer ZEBU Screen: install the update.": "Dieser Katalog benötigt ein neueres ZEBU Screen: Bitte aktualisieren."
+ "This catalogue needs a newer ZEBU Screen: install the update.": "Dieser Katalog benötigt ein neueres ZEBU Screen: Bitte aktualisieren.",
+ "Part cooling": "Bauteil",
+ "Nozzle heating": "Düse heizt auf",
+ "%1 rpm": "%1 U/min",
+ "Stop fan": "Aus",
+ "Temperatures": "Temperaturen",
+ "Fans": "Lüfter"
 }

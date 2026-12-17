@@ -24,5 +24,6 @@ jobs:
       - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_camera.py 90 800x480
       - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_scenery.py
       - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_light.py
+      - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_filament.py
       - run: xvfb-run -a -s "-screen 0 1280x1024x24" /usr/bin/python3 tests/test_themes.py
       - run: xvfb-run -a -s "-screen 0 800x480x24" /usr/bin/python3 tests/test_update.py

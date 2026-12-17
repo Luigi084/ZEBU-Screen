@@ -96,6 +96,11 @@ def crop_to_part(data):
 _SOLID = bytes(1 if v > 40 else 0 for v in range(256))
 
 
+# ventilateurs : réglables à la main, ou menés par Klipper (affichés seulement)
+FAN = re.compile(r"(?:fan|fan_generic|heater_fan|controller_fan|temperature_fan)(?: |$)|output_pin \w*(?:fan|vent|extract|filter)", re.I)
+AUTO_FAN = ("heater_fan ", "controller_fan ", "temperature_fan ")
+
+
 def is_local(host):
     """Vrai si cette adresse est celle de la machine où tourne l'écran."""
     try:
@@ -133,6 +138,7 @@ class Printer(QObject):
         self._raw, self._meta, self._metafn = {}, {}, None
         self._s = {}
         self._heaters, self._macros, self._limits = [], [], {}
+        self._fans, self._fil_since = [], 0.0
         self._files, self._dir = {"dirs": [], "files": []}, "gcodes"
         self._hist = {}
         self._log = deque(maxlen=80)
@@ -193,6 +199,7 @@ class Printer(QObject):
         self._close_prompt()
         if conn == "offline":
             self._heaters, self._macros, self._limits, self.settings = [], [], {}, {}
+            self._fans = []
             self.structure.emit()
         self._compute()
 
@@ -342,7 +349,7 @@ class Printer(QObject):
         sub["configfile"] = ["save_config_pending"]
         for o in objs:
             if re.match(r"(extruder\d*|heater_bed)$", o) or \
-                    o.startswith(("heater_generic ", "temperature_sensor ", "temperature_fan ")):
+                    o.startswith(("heater_generic ", "temperature_sensor ", "temperature_fan ")) or FAN.match(o):
                 sub[o] = None
 
         def settings(r, _e):
@@ -402,6 +409,12 @@ class Printer(QObject):
             return 4 if h["heater"] else 5
         heaters.sort(key=rank)
         self._heaters = heaters
+        self._fans = []
+        for o in sorted((o for o in sub if FAN.match(o) and not o.split(" ")[-1].startswith("_")), key=lambda o: (o != "fan", o.startswith(AUTO_FAN), o)):
+            c = st.get(o) or st.get(o.lower()) or {}
+            name = o.split(" ", 1)[-1]
+            self._fans.append({"id": o, "name": name, "label": (name[:1].upper() + name[1:]).replace("_", " "), "auto": o.startswith(AUTO_FAN),
+                               "steps": not o.startswith("output_pin ") or bool(c.get("pwm")), "scale": float(c.get("scale") or 1)})
         hidden = {m.upper() for m in self.cfg["hidden_macros"]}
         macros = []
         for o in self._objs:
@@ -580,6 +593,7 @@ class Printer(QObject):
             "speed": round((gm.get("speed_factor") or 1) * 100),
             "flow": round((gm.get("extrude_factor") or 1) * 100),
             "fan": round((r.get("fan", {}).get("speed") or 0) * 100), "hasFan": "fan" in r,
+            "fans": {f["id"]: self._fan_state(f["id"]) for f in self._fans},
             "zoff": round((gm.get("homing_origin") or [0, 0, 0])[2], 3),
             "pos": [round(v, 2) for v in (gm.get("gcode_position") or [0, 0, 0])[:3]],
             "homed": homed, "allHomed": all(a in homed for a in "xyz"),
@@ -590,6 +604,11 @@ class Printer(QObject):
         }
         self.changed.emit()
         self._fil_tick()
+
+    def _fan_state(self, o):
+        d = self._raw.get(o) or {}
+        v = d.get("speed", d.get("value")) or 0
+        return {"v": round(v * 100), "rpm": round(d.get("rpm") or 0)}
 
     def _got_meta(self, fn, res):
         if fn != self._metafn:
@@ -636,6 +655,7 @@ class Printer(QObject):
     # ------------------------------------------------------------ propriétés QML
     s = Property("QVariantMap", lambda self: self._s, notify=changed)
     heaters = Property("QVariantList", lambda self: [dict(h, label=label_for(h["id"])) for h in self._heaters], notify=structure)
+    fans = Property("QVariantList", lambda self: [dict(f, label=tr("Part cooling")) if f["id"] == "fan" else f for f in self._fans], notify=structure)
     macros = Property("QVariantList", lambda self: self._macros, notify=structure)
     files = Property("QVariantMap", lambda self: self._files, notify=filesChanged)
     folder = Property(str, lambda self: self._dir, notify=filesChanged)
@@ -764,6 +784,8 @@ class Printer(QObject):
         f = self._fil
         if f["stage"] not in ("heat", "move"):
             return
+        if f["stage"] == "move" and not f["hot"] and self._fil_flows(f["target"]):
+            self._set_fil(**dict(f, hot=True))
         if self._s.get("state") in ("printing", "error", "offline", "starting"):
             self._set_fil("idle")
             return
@@ -776,7 +798,13 @@ class Printer(QObject):
         self._fil_run(f["action"], f["target"])
 
     def _fil_run(self, action, target):
-        self._set_fil("move", action=action, target=target)
+        heats = self._fil_heats(action)
+        if heats:                           # la température est celle de la macro, si elle est écrite en clair
+            text = self._gcodes.get(self._fil_macro(action).upper(), "")
+            target = max((float(x) for x in re.findall(r"^\s*M10[49]\s[^;\n]*?S(\d+(?:\.\d+)?)|^\s*SET_HEATER_TEMPERATURE\s+HEATER=extruder\s+TARGET=(\d+)", text, re.M | re.I)
+                          for x in x if x), default=0.0)
+        self._fil_since = time.monotonic()
+        self._set_fil("move", action=action, target=target, hot=not heats)
 
         def after(_res, err):
             if err:
@@ -789,6 +817,16 @@ class Printer(QObject):
             script += f"\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET={temp:g}\nM106 S{round(fan * 2.55)}"
         if not self.mr.call("printer.gcode.script", {"script": script}, after):
             self._set_fil("idle")
+
+    def _fil_flows(self, want):
+        """Buse assez chaude pour que le filament bouge vraiment : avant, la macro ne fait que chauffer."""
+        o = self._raw.get("extruder", {})
+        t, target = o.get("temperature") or 0, o.get("target") or 0
+        if not o.get("can_extrude"):
+            return False
+        if want or target:
+            return t >= (want or target) - 4
+        return time.monotonic() - self._fil_since > 2
 
     def _fil_script(self, action):
         macro, c = self._fil_macro(action), self.cfg["filament"]
@@ -822,6 +860,19 @@ class Printer(QObject):
     @Slot(int)
     def setFan(self, v):
         self.gcode(f"M106 S{round(max(0, min(100, v)) * 2.55)}")
+
+    @Slot(str, int)
+    def setFanSpeed(self, oid, v):
+        f = next((x for x in self._fans if x["id"] == oid and not x["auto"]), None)
+        if not f:
+            return
+        v = max(0, min(100, v if f["steps"] else (100 if v else 0)))
+        if oid == "fan":
+            self.setFan(v)
+        elif oid.startswith("output_pin "):
+            self.gcode(f"SET_PIN PIN={f['name']} VALUE={v / 100 * f['scale']:g}")
+        else:
+            self.gcode(f"SET_FAN_SPEED FAN={f['name']} SPEED={v / 100:g}")
 
     @Slot()
     def pause(self):

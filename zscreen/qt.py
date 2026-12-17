@@ -23,6 +23,8 @@ if QT == 6:
     SMOOTH = QPainter.RenderHint.SmoothPixmapTransform
     ANTIALIAS = QPainter.RenderHint.Antialiasing
     NO_PEN = Qt.PenStyle.NoPen
+    NO_BRUSH = Qt.BrushStyle.NoBrush
+    ROUND_CAP = Qt.PenCapStyle.RoundCap
     STRETCH = Qt.AspectRatioMode.IgnoreAspectRatio
     SMOOTH_SCALE = Qt.TransformationMode.SmoothTransformation
     ALPHA8 = QImage.Format.Format_Alpha8
@@ -35,6 +37,8 @@ else:
     SMOOTH = QPainter.SmoothPixmapTransform
     ANTIALIAS = QPainter.Antialiasing
     NO_PEN = Qt.NoPen
+    NO_BRUSH = Qt.NoBrush
+    ROUND_CAP = Qt.RoundCap
     STRETCH = Qt.IgnoreAspectRatio
     SMOOTH_SCALE = Qt.SmoothTransformation
     ALPHA8 = QImage.Format_Alpha8

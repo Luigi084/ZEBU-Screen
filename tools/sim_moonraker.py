@@ -124,7 +124,8 @@ class Sim:
         self.speed, self.flow, self.fan, self.z, self.homed = 1.0, 1.0, 0.0, 0.0, ""
         self.pos, self.abs = [0.0, 0.0, 0.0], True
         self.hist = []
-        self.light = 0.3
+        self.light, self.slow = 0.3, a.slow_macros
+        self.fans = {"fan_generic extraction": 0.0, "output_pin ventilo_carte": 0.0}
         self.profiles, self.mesh, self.pending = {"default": bed(1), "chaud_70": bed(4)}, "default", False
         if a.state == "shutdown":
             self.emergency()
@@ -179,6 +180,9 @@ class Sim:
         st["extruder"]["can_extrude"] = HEATERS["extruder"][0] > 170
         for k, t in SENSORS.items():
             st[k] = {"temperature": t}
+        for k, f in self.fans.items():
+            st[k] = {"value": f} if k.startswith("output_pin") else {"speed": f, "rpm": round(f * 5200) if "extraction" in k else None}
+        st["heater_fan hotend_fan"] = {"speed": 1.0 if HEATERS["extruder"][0] > 50 else 0.0, "rpm": None}
         return st
 
     async def send(self, method, params):
@@ -235,6 +239,10 @@ class Sim:
                 self.homed = ""
             elif c == "M106":
                 self.fan = num["S"] / 255
+            elif c == "SET_FAN_SPEED":
+                self.fans["fan_generic " + kv["FAN"]] = float(kv["SPEED"])
+            elif c == "SET_PIN":
+                self.fans["output_pin " + kv["PIN"]] = min(1.0, float(kv["VALUE"]) / 255)
             elif c == "M220":
                 self.speed = num["S"] / 100
             elif c == "M221":
@@ -271,7 +279,11 @@ class Sim:
             elif c == "RESPOND":
                 await self.say("// action:prompt_end")
             elif c in ("LOAD_FILAMENT", "UNLOAD_FILAMENT"):
-                await asyncio.sleep(0.5)
+                if self.slow:                   # comme en vrai : M109 S230, puis le mouvement
+                    HEATERS["extruder"][1] = 230
+                    while HEATERS["extruder"][0] < 229:
+                        await asyncio.sleep(0.1)
+                await asyncio.sleep(5 if self.slow else 0.5)
                 HEATERS["extruder"][1], self.fan = 0, 1.0
             elif c in MACROS:
                 await self.say(f"// {c} terminé")
@@ -336,6 +348,7 @@ class Sim:
         if m == "printer.objects.query":
             st = {k: {"max_temp": h[2]} for k, h in HEATERS.items()}
             st["extruder"]["max_extrude_only_distance"] = 50.0
+            st["output_pin ventilo_carte"] = {"pwm": True, "scale": 255.0}
             if not BARE:
                 st.update({"bed_mesh": {"speed": 200}, "resonance_tester": {"min_freq": 5.0, "max_freq": 133.0}, "adxl345": {},
                            "probe_eddy_current btt_eddy": {}, "input_shaper": {"shaper_type_x": "mzv", "shaper_freq_x": 48.0, "shaper_freq_y": 0.0}})
@@ -435,6 +448,7 @@ async def main():
     ap.add_argument("--no-filament-macros", action="store_true")
     ap.add_argument("--real-macros", action="store_true", help="macros PREHEAT_* et LOAD_FILAMENT complètes")
     ap.add_argument("--bare", action="store_true", help="sans maillage ni accéléromètre")
+    ap.add_argument("--slow-macros", action="store_true", help="LOAD et UNLOAD_FILAMENT chauffent puis bougent, en durée réelle")
     ap.add_argument("--no-light", action="store_true", help="sans macro toggle_led")
     ap.add_argument("--cam", default="one", help="caméras : one, two, webrtc, video, off ou none")
     ap.add_argument("--web", default="", help="préréglages : fluidd ou mainsail")

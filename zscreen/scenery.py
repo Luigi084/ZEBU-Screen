@@ -6,7 +6,7 @@ import math
 import random
 import time
 
-from .qt import (ANTIALIAS, NO_PEN, SMOOTH_SCALE, STRETCH, Property, QColor, QImage, QPainterPath, QPen, QPointF,
+from .qt import (ANTIALIAS, NO_BRUSH, NO_PEN, ROUND_CAP, SMOOTH_SCALE, STRETCH, Property, QColor, QImage, QPainterPath, QPen, QPointF,
                  QQuickPaintedItem, QRectF, QTimer, QUrl, Signal, qml_register)
 
 
@@ -23,6 +23,11 @@ def prop(kind, name, after=None):
             self.edited.emit()
             self.update()
     return Property(kind, read, write)
+
+
+def blend(a, b, k):
+    k = max(0.0, min(1.0, k))
+    return QColor(*(round(x + (y - x) * k) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3])))
 
 
 class Moving(QQuickPaintedItem):
@@ -103,6 +108,148 @@ class Wave(Moving):
     zoom = prop(float, "zoom")
 
 
+class Feed(Moving):
+    """Extrudeur en coupe : les poulies poussent le filament, qui fond et coule ; au déchargement, tout repart vers le haut.
+
+    Dessiné dans un cadre de 240 x 340, agrandi à la taille de l'élément.
+    """
+    start = {"action": "load", "heat": 0.0, "filament": QColor("white"), "hot": QColor("orange"), "metal": QColor("gray"), "plate": QColor("black"),
+             "inner": QColor("black"), "ink": QColor("white")}
+    period = 50
+    W, H, CX = 240.0, 340.0, 120.0
+    GEAR_Y, PITCH, TEETH = 92.0, 33.0, 16
+    BLOCK, TIP, FLOOR = 214.0, 286.0, 331.0     # haut du bloc chauffant, pointe de la buse, sol
+    SPEED = 46.0                                # unités du cadre par seconde
+
+    def _restart(self):
+        self._t = 0.0
+
+    def tip(self):
+        """Bout du filament : il descend jusqu'à la buse, ou remonte et disparaît en boucle."""
+        run = self.SPEED * self._t
+        if self._v["action"] == "load":
+            return min(self.TIP, self.GEAR_Y + 6 + run)
+        return self.TIP - 14 - run % (self.TIP + 60)
+
+    def flowing(self):
+        return self._v["action"] == "load" and self.tip() >= self.TIP
+
+    def paint(self, p):
+        v, cx = self._v, self.CX
+        k = min(self.width() / self.W, self.height() / self.H)
+        if k <= 0:
+            return
+        p.setRenderHint(ANTIALIAS)
+        p.translate((self.width() - self.W * k) / 2, (self.height() - self.H * k) / 2)
+        p.scale(k, k)
+        p.setPen(NO_PEN)
+
+        def box(x, y, w, h, color, r=0.0):
+            p.setBrush(color)
+            p.drawRoundedRect(QRectF(x, y, w, h), r, r)
+        metal, warm = v["metal"], blend(v["metal"], v["hot"], v["heat"])
+        box(34, 34, 172, 116, v["plate"], 14)               # corps
+        box(cx - 15, 8, 30, 34, metal, 5)                   # entrée
+        for i in range(4):                                  # radiateur
+            box(cx - 40, 156 + i * 13, 80, 8, metal, 3)
+        box(cx - 13, 150, 26, self.BLOCK - 148, metal)
+        box(cx - 46, self.BLOCK, 92, 44, warm, 7)           # bloc chauffant
+        nozzle = QPainterPath(QPointF(cx - 20, self.BLOCK + 44))
+        for x, y in ((20, 44), (20, 54), (7, self.TIP - self.BLOCK), (-7, self.TIP - self.BLOCK), (-20, 54)):
+            nozzle.lineTo(cx + x, self.BLOCK + y)
+        nozzle.closeSubpath()
+        p.setBrush(QColor("#c99a3f"))
+        p.drawPath(nozzle)
+        box(cx - 9, 0, 18, self.BLOCK + 50, v["inner"])     # passage, vu en coupe
+        box(cx - 4, self.BLOCK + 48, 8, self.TIP - self.BLOCK - 48, v["inner"])
+
+        self._strand(p)
+        turn = self.SPEED * self._t / self.PITCH * (1 if v["action"] == "load" else -1)
+        self._gear(p, cx - self.PITCH - 7, turn)
+        self._gear(p, cx + self.PITCH + 7, -turn + math.pi / self.TEETH)
+        if self.flowing():
+            self._melt(p)
+
+    def _strand(self, p):
+        v, cx, tip = self._v, self.CX, self.tip()
+        melt = self.BLOCK + 8                               # plus bas, il est fondu
+        way = 1 if v["action"] == "load" else -1
+        soft = blend(v["filament"], v["hot"], 0.75)
+        fade = min(1.0, self.SPEED * self._t % (self.TIP + 60) / 18) if way < 0 else 1.0
+        p.setOpacity(fade if self._v["running"] else 1.0)
+        if tip > 0:
+            p.setBrush(v["filament"])
+            p.drawRect(QRectF(cx - 6.5, 0, 13, min(tip, melt)))
+        if tip > melt:
+            p.setBrush(soft)
+            p.drawRect(QRectF(cx - 6.5, melt - 0.5, 13, min(tip, self.BLOCK + 50) - melt + 0.5))
+            if tip > self.BLOCK + 50:
+                p.drawRect(QRectF(cx - 3, self.BLOCK + 49, 6, tip - self.BLOCK - 49))
+        shine = blend(v["filament"], QColor(255, 255, 255) if v["filament"].lightnessF() < 0.6 else QColor(0, 0, 0), 0.35)
+        p.setPen(QPen(shine, 2.2))                          # stries : on voit le filament avancer
+        y = (way * self.SPEED * self._t) % 17 - 17
+        while y < min(tip, melt) - 5:
+            if y > 0:
+                p.drawLine(QPointF(cx - 5.2, y + 4), QPointF(cx + 5.2, y))
+            y += 17
+        p.setPen(NO_PEN)
+        p.setOpacity(1.0)
+
+    def _gear(self, p, x, a):
+        v, y, n = self._v, self.GEAR_Y, self.TEETH
+        path = QPainterPath()
+        for i in range(n):
+            for d, rad in ((-0.30, 29.5), (-0.17, 35.0), (0.17, 35.0), (0.30, 29.5)):
+                t = a + (i + d) * 2 * math.pi / n
+                q = QPointF(x + rad * math.cos(t), y + rad * math.sin(t))
+                path.lineTo(q) if i or d > -0.3 else path.moveTo(q)
+        path.closeSubpath()
+        p.setPen(QPen(v["plate"], 1.6))
+        p.setBrush(v["ink"])
+        p.drawPath(path)
+        p.setPen(NO_PEN)
+        p.setBrush(v["plate"])
+        for i in range(4):                                  # trous : la rotation se voit d'un coup d'œil
+            t = a + i * math.pi / 2
+            p.drawEllipse(QPointF(x + 17.5 * math.cos(t), y + 17.5 * math.sin(t)), 5.0, 5.0)
+        p.drawEllipse(QPointF(x, y), 6.0, 6.0)
+
+    def _melt(self, p):
+        """Le fil qui coule sous la buse, puis s'enroule en petit tas."""
+        v, cx = self._v, self.CX
+        t = self._t - (self.TIP - self.GEAR_Y - 6) / self.SPEED
+        end = min(self.FLOOR, self.TIP + 60 * t)
+        hot = blend(v["filament"], v["hot"], 0.75)
+        if end >= self.FLOOR:
+            grown = min(1.0, (t - 0.75) / 7)
+            p.setBrush(v["filament"])
+            p.setPen(QPen(blend(v["filament"], QColor(0, 0, 0), 0.3), 1.2))
+            rows = 1 + int(grown * 3)
+            for i in range(rows):
+                rx = (13 + 25 * grown) * (1 - i / (rows + 1.2))
+                p.drawEllipse(QPointF(cx + 2.5 * math.sin(i * 2.4), self.FLOOR - 1 - i * 6.5), rx, 5.5)
+            end -= 5 + (rows - 1) * 6.5
+        path, y = QPainterPath(QPointF(cx, self.TIP - 1)), self.TIP
+        while y < end:
+            y = min(end, y + 3)
+            far = (y - self.TIP) / (self.FLOOR - self.TIP)
+            path.lineTo(cx + 7 * far * far * math.sin(4.2 * t - 3.0 * far), y)
+        pen = QPen(hot, 5.5)
+        pen.setCapStyle(ROUND_CAP)
+        p.setPen(pen)
+        p.setBrush(NO_BRUSH)
+        p.drawPath(path)
+
+    action = prop(str, "action", _restart)
+    heat = prop(float, "heat")
+    filament = prop(QColor, "filament")
+    hot = prop(QColor, "hot")
+    metal = prop(QColor, "metal")
+    plate = prop(QColor, "plate")
+    inner = prop(QColor, "inner")
+    ink = prop(QColor, "ink")
+
+
 class Sky(Moving):
     """Ciel étoilé qui tourne lentement autour de l'heure, sans jamais passer dessus."""
     start = {"level": 1.0, "zoom": 1.0, "clearWidth": 330.0, "clearHeight": 250.0}
@@ -157,4 +304,5 @@ class Sky(Moving):
 
 def register():
     qml_register(Wave, "ZebuScenery", 1, 0, "Wave")
+    qml_register(Feed, "ZebuScenery", 1, 0, "Feed")
     qml_register(Sky, "ZebuScenery", 1, 0, "Sky")

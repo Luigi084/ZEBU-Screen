@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import ZebuScenery 1.0
 import Zebu 1.0
 
 // Choisir la matière, puis charger ou décharger. La buse chauffe d'abord toute seule.
@@ -65,23 +66,38 @@ Item {
         }
     }
 
-    // ---- en cours
-    Column {
+    // ---- en cours : l'extrudeur à gauche (en haut en portrait), l'étape à côté
+    Item {
+        id: run
         visible: v.working
-        anchors.centerIn: parent; width: Math.min(parent.width, 560); spacing: 16
-        Ico { width: parent.width; size: 84; color: v.f.stage === "heat" ? app.theme.hot : app.theme.accentInk
-              name: v.f.stage === "heat" ? "fire" : v.f.action === "load" ? "tray-arrow-down" : "tray-arrow-up" }
-        Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; bold: true; size: 26
-              text: v.f.stage === "heat" ? L.tr("Nozzle heating to %1°", Math.round(v.f.target || 0))
-                  : v.f.action === "load" ? L.tr("Loading filament") : L.tr("Unloading filament") }
-        Rectangle {
-            width: parent.width; height: 14; radius: 7; color: app.theme.raised
-            visible: v.f.stage === "heat"
-            Rectangle { height: 14; radius: 7; color: app.theme.hot
-                        width: Math.max(14, parent.width * Math.min(1, (v.nozzle.t || 0) / Math.max(1, v.f.target || 1)))
-                        Behavior on width { NumberAnimation { duration: 400 } } }
+        y: head.height + 12; width: parent.width; height: parent.height - y
+        readonly property bool heating: v.f.stage === "heat" || (v.f.stage === "move" && !v.f.hot)
+        readonly property real goal: v.f.target > 0 ? v.f.target : v.nozzle.target || 0
+        Feed {
+            id: feed
+            readonly property real w: v.p ? run.width : run.width * 0.45
+            readonly property real h: v.p ? run.height * 0.62 : run.height
+            width: Math.round(w * ui.u); height: Math.round(h * ui.u); scale: 1 / ui.u; transformOrigin: Item.TopLeft
+            action: v.f.action || "load"
+            running: v.working && !run.heating && !ui.asleep
+            heat: run.heating ? Math.min(1, Math.max(0, ((v.nozzle.t || 0) - 30) / Math.max(1, (run.goal || 200) - 30))) : 1
+            filament: app.theme.accent; hot: app.theme.hot; metal: app.theme.line; plate: app.theme.raised; inner: app.theme.bg; ink: app.theme.muted
         }
-        Btn { anchors.horizontalCenter: parent.horizontalCenter; width: 220; height: 60; visible: v.f.stage === "heat"; icon: "close"; label: L.tr("Cancel")
-              onClicked: pr.cancelFilament() }
+        Column {
+            x: v.p ? 0 : feed.w + 18; width: parent.width - x; spacing: 16
+            y: v.p ? feed.h + 14 : Math.max(0, (parent.height - height) / 2)
+            Txt { width: parent.width; horizontalAlignment: v.p ? Text.AlignHCenter : Text.AlignLeft; wrapMode: Text.Wrap; maximumLineCount: 2; bold: true; size: 26
+                  text: !run.heating ? (v.f.action === "load" ? L.tr("Loading filament") : L.tr("Unloading filament"))
+                      : run.goal > 0 ? L.tr("Nozzle heating to %1°", Math.round(run.goal)) : L.tr("Nozzle heating") }
+            Rectangle {
+                width: parent.width; height: 14; radius: 7; color: app.theme.raised
+                visible: run.heating && run.goal > 0
+                Rectangle { height: 14; radius: 7; color: app.theme.hot
+                            width: Math.max(14, parent.width * Math.min(1, (v.nozzle.t || 0) / Math.max(1, run.goal)))
+                            Behavior on width { NumberAnimation { duration: 400 } } }
+            }
+            Btn { width: Math.min(parent.width, 220); height: 60; anchors.horizontalCenter: v.p ? parent.horizontalCenter : undefined
+                  visible: v.f.stage === "heat"; icon: "close"; label: L.tr("Cancel"); onClicked: pr.cancelFilament() }
+        }
     }
 }

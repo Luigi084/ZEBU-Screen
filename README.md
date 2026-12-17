@@ -18,9 +18,10 @@ A modern touch interface for Klipper printers, talking to Moonraker. It installs
 - More themes to download from the screen: [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes).
 - Choose your pages, buttons and preheats: [settings](docs/CONFIGURATION.md).
 - Uses your `PREHEAT_…` macros, or your Fluidd or Mainsail temperature presets.
-- Filament loading and unloading, nozzle heated first.
+- Filament loading and unloading, nozzle heated first, with an animated extruder.
 - Bed mesh in 3D and input shaper, measured and saved from the screen.
 - Camera from Fluidd or Mainsail, next to the part while printing and full size at a touch.
+- Fans can be set, on the Heat page.
 - Light: a key appears in the header when Klipper has a [`TOGGLE_LED`](#macros-it-recognises) macro.
 - Wi-Fi set from the screen (NetworkManager), with an on-screen keyboard.
 - Macro `action:prompt` windows.

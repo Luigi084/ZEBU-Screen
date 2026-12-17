@@ -18,9 +18,10 @@ Interface tactile moderne pour imprimantes Klipper, branchée sur Moonraker. Ell
 - D'autres thèmes à télécharger depuis l'écran : [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU-Screen-themes).
 - Pages, boutons et préchauffages au choix : [réglages](docs/CONFIGURATION.fr.md).
 - Reprend vos macros `PREHEAT_…`, ou vos préréglages de température de Fluidd ou Mainsail.
-- Chargement et déchargement du filament, buse chauffée d'abord.
+- Chargement et déchargement du filament, buse chauffée d'abord, avec l'extrudeur animé.
 - Maillage du plateau en 3D et input shaper, mesurés et enregistrés depuis l'écran.
 - Caméra de Fluidd ou Mainsail, à côté de la pièce pendant l'impression et en grand d'un appui.
+- Ventilateurs réglables, dans Chauffe.
 - Lumière : un bouton apparaît dans le bandeau si Klipper a une macro [`TOGGLE_LED`](#macros-reconnues).
 - Wi-Fi réglable depuis l'écran (NetworkManager), clavier compris.
 - Fenêtres `action:prompt` des macros.
