@@ -138,4 +138,4 @@ python3 zebu_screen.py --host 127.0.0.1 --size 800x480
 
 ## Licence
 
-Auteur : Luigi Laplace. GPL-3.0. Polices Barlow (OFL 1.1) et icônes Material Design, voir `assets/`.
+Auteur : [Luigi Laplace](AUTHORS.md). GPL-3.0. Polices Barlow (OFL 1.1) et icônes Material Design, voir `assets/`.

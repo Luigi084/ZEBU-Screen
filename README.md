@@ -138,4 +138,4 @@ python3 zebu_screen.py --host 127.0.0.1 --size 800x480
 
 ## License
 
-By Luigi Laplace. GPL-3.0. Barlow fonts (OFL 1.1) and Material Design icons, see `assets/`.
+By [Luigi Laplace](AUTHORS.md). GPL-3.0. Barlow fonts (OFL 1.1) and Material Design icons, see `assets/`.
