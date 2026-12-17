@@ -28,6 +28,8 @@ To share it with everyone: [ZEBU-Screen-themes](https://github.com/Luigi084/ZEBU
 | `relief` | button depth, 0 (flat) to 6 | 4 |
 | `background` | `plain` or `carbon` | `plain` |
 | `background_image` | picture, path relative to the file | none |
+| `pattern` | pattern drawn by the screen: `gradient`, `honeycomb`, `treadplate` or `carbon3d`; it replaces the picture, which older versions show instead | none |
+| `pattern_relief`, `pattern_scale` | depth of the pattern, 0 to 100; size, 50 to 200 | 50, 100 |
 | `order` | place in the theme list | last |
 | `font`, `font_display` | text and number fonts | Barlow, Barlow Condensed |
 

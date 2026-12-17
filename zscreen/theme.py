@@ -13,9 +13,12 @@ COLORS = ("bg", "surface", "raised", "line", "text", "muted", "accent", "onAccen
           "hot", "ok", "warn", "err")
 DEFAULTS = {"hot": "#ff8b3d", "ok": "#6fcf7c", "warn": "#f2b63c", "err": "#f2574d",
             "radius": 10, "relief": 4, "order": 100, "background": "plain", "background_image": "",
-            "font": "Barlow", "font_display": "Barlow Condensed"}
+            "font": "Barlow", "font_display": "Barlow Condensed",
+            "pattern": "", "pattern_relief": 50, "pattern_scale": 100}
 META = ("name", "author", "version")                     # sans effet sur l'affichage, sauf le nom
-RANGES = {"radius": (0, 26), "relief": (0, 6)}
+RANGES = {"radius": (0, 26), "relief": (0, 6), "pattern_relief": (0, 100), "pattern_scale": (50, 200)}
+# motifs dessinés par l'écran (qml/Patterns.js) ; un motif inconnu est ignoré : l'image de fond, s'il y en a une, le remplace
+PATTERNS = ("gradient", "honeycomb", "treadplate", "carbon3d")
 
 
 def rgb(c):
@@ -63,6 +66,8 @@ def complete(raw, tid, folder=""):
             errors.append(f"« {k} » doit être un nombre de {lo} à {hi}")
     if raw.get("background", "plain") not in ("plain", "carbon"):
         errors.append("« background » doit valoir plain ou carbon")
+    if "pattern" in raw and not isinstance(raw["pattern"], str):
+        errors.append("« pattern » doit être un nom de motif")
     if errors:
         return {}, errors, warns
 
@@ -72,6 +77,9 @@ def complete(raw, tid, folder=""):
              onAccent=max(("#ffffff", "#10161a"), key=lambda c: contrast(c, raw["accent"])))
     t.update({k: v for k, v in raw.items() if k in known})
     t["id"] = tid
+    if t["pattern"] and t["pattern"] not in PATTERNS:
+        warns.append(f"« pattern » : motif inconnu ({t['pattern']}), ignoré")
+        t["pattern"] = ""
     t["edge"] = mix(t["raised"], "#000000", 0.42)         # tranche des boutons
     t["accentEdge"] = mix(t["accent"], "#000000", 0.45)
     t["danger"] = mix(t["err"], "#b80000", 0.6)           # touches et messages d'alerte

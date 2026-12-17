@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import ZebuScenery 1.0
 import Zebu 1.0
+import "Patterns.js" as Patterns
 
 Rectangle {
     id: win
@@ -43,7 +44,7 @@ Rectangle {
         Canvas {
             id: weave
             anchors.fill: parent
-            visible: app.theme.background === "carbon" && app.theme.background_image === ""
+            visible: app.theme.background === "carbon" && app.theme.background_image === "" && app.theme.pattern === ""
             onVisibleChanged: requestPaint()
             Connections { target: app; function onThemeChanged() { weave.requestPaint() } }
             onPaint: {
@@ -57,8 +58,19 @@ Rectangle {
                     }
             }
         }
-        Image { anchors.fill: parent; visible: source != ""; fillMode: Image.PreserveAspectCrop
-                source: app.theme.background_url }
+        // motif dessiné par l'écran ; il prend la place de l'image, qui ne sert alors qu'aux versions plus anciennes
+        Canvas {
+            id: motif
+            anchors.fill: parent
+            visible: app.theme.pattern !== ""
+            onVisibleChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Connections { target: app; function onThemeChanged() { if (motif.visible) motif.requestPaint() } }
+            onPaint: Patterns.paint(getContext("2d"), width, height, app.theme)
+        }
+        Image { anchors.fill: parent; visible: source != "" && app.theme.pattern === ""; fillMode: Image.PreserveAspectCrop
+                source: app.theme.pattern === "" ? app.theme.background_url : "" }
 
         // ---------------------------------------------------------------- bandeau
         Item {
