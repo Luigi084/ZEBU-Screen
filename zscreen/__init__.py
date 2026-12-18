@@ -1,3 +1,3 @@
 """ZEBU Screen : interface tactile pour imprimantes Klipper (via Moonraker)."""
 APP_NAME = "ZEBU Screen"
-VERSION = "1.11.2"
+VERSION = "1.12.0"
