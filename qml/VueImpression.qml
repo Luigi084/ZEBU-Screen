@@ -29,7 +29,7 @@ Item {
         width: v.side - x
         y: !v.p && !v.wide && v.filmed ? film.height + 12 : 0
         height: v.p ? Math.min(v.height - info.height - 12, v.width * 1.15) : v.height - y
-        source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0
+        source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0; zNow: v.s.active ? v.s.z || 0 : 0
         live: v.s.state !== "complete"
         flowing: v.s.state === "printing" && !ui.asleep && !ui.camera; zoom: ui.u
     }
@@ -86,12 +86,17 @@ Item {
                     }
                 }
             }
-            Row {
-                width: parent.width; spacing: 18
+            Flow {                          // ce qui ne tient pas sur la ligne passe dessous, masqué : couches et Z d'abord
+                id: facts
+                width: parent.width; height: 24; clip: true; spacing: v.p ? 14 : 16
                 visible: v.p || v.height > 330
+                function mm(x) { return x >= 100 ? x.toFixed(1) : x.toFixed(2) }
+                // hauteur de la buse, et hauteur finale de l'objet quand le fichier la donne
+                readonly property string zText: "Z " + mm(v.s.z || 0) + (v.s.zmax > 0 ? " / " + mm(v.s.zmax) : "") + " mm"
                 Repeater {
-                    model: [["layers-outline", v.s.layers > 0 ? L.tr("%1 of %2", v.s.layer, v.s.layers) : "—"], ["speedometer", v.s.speed + " %"], ["fan", v.s.fan + " %"]]
-                    Row { spacing: 6
+                    model: [["layers-outline", v.s.layers > 0 ? v.s.layer + " / " + v.s.layers : "—"], ["arrow-expand-vertical", facts.zText],
+                            ["speedometer", v.s.speed + " %"], ["fan", v.s.fan + " %"]]
+                    Row { spacing: 5
                         Ico { name: modelData[0]; size: 20; color: app.theme.muted }
                         Txt { text: modelData[1]; size: 18 } }
                 }

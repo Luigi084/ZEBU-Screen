@@ -581,6 +581,9 @@ class Printer(QObject):
             cl = min(cl, tl)
         if state == "complete":
             cl = tl
+        top = m.get("object_height")                # hauteur finale, lue par Moonraker dans le fichier
+        if not top and m.get("layer_count") and m.get("layer_height"):
+            top = (m.get("first_layer_height") or m["layer_height"]) + (m["layer_count"] - 1) * m["layer_height"]
 
         temps = {}
         for h in self._heaters:
@@ -592,6 +595,7 @@ class Printer(QObject):
             "state": state, "msg": self._msg, "active": active,
             "file": os.path.splitext(os.path.basename(fn))[0], "path": fn,
             "progress": prog, "layer": int(cl or 0), "layers": int(tl or 0),
+            "z": round(z, 2) if fn else 0.0, "zmax": round(float(top), 2) if top else 0.0,
             "elapsed": fmt_dur(ps.get("total_duration") or 0),
             "remaining": fmt_dur(rem),
             "eta": (datetime.now() + timedelta(seconds=rem)).strftime("%H:%M") if rem is not None else "—",

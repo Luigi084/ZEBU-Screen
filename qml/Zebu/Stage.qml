@@ -7,6 +7,7 @@ Item {
     property real progress: 0
     property int layerNo: 0
     property int layers: 0
+    property real zNow: 0                   // hauteur de la buse, sous le numéro de couche (0 : rien)
     property string source
     property bool live: true
     property bool flowing: false            // la surface ondule (impression en cours, écran allumé)
@@ -75,11 +76,16 @@ Item {
             id: tag
             anchors.right: parent.right
             y: Math.max(-height / 2, -parent.y)
-            width: lay.implicitWidth + 16; height: 28
+            width: Math.max(lay.implicitWidth, zz.visible ? zz.implicitWidth : 0) + 16; height: zz.visible ? 46 : 28
             radius: Math.min(app.theme.radius, 8)
             color: app.theme.accent
-            Num { id: lay; anchors.centerIn: parent; size: 20; color: app.theme.onAccent
-                  text: st.layers > 0 ? st.layerNo : Math.round(st.progress * 100) + " %" }
+            Column {
+                anchors.centerIn: parent; spacing: -2
+                Num { id: lay; anchors.horizontalCenter: parent.horizontalCenter; size: 20; color: app.theme.onAccent
+                      text: st.layers > 0 ? st.layerNo : Math.round(st.progress * 100) + " %" }
+                Num { id: zz; visible: st.zNow > 0; anchors.horizontalCenter: parent.horizontalCenter; size: 15; color: app.theme.onAccent
+                      text: st.zNow.toFixed(2) + " mm" }
+            }
         }
     }
 }
