@@ -113,6 +113,8 @@ class App(QObject):
     night = Property(bool, _night, notify=tick)
     standbyMin = Property(float, lambda self: float(self.cfg.data["standby_min"]), notify=changed)
     standbyPrinting = Property(bool, lambda self: bool(self.cfg.data["standby_printing"]), notify=changed)
+    waveLevel = Property(str, lambda self: self.cfg.data["wave_level"], notify=changed)
+    waveZ = Property(bool, lambda self: bool(self.cfg.data["wave_z"]), notify=changed)
     standbyStars = Property(bool, lambda self: bool(self.cfg.data["standby_stars"]), notify=changed)
     clock = Property(str, lambda self: self._now.strftime("%H:%M"), notify=tick)
     version = Property(str, lambda self: f"{APP_NAME} {VERSION}", constant=True)
@@ -190,6 +192,17 @@ class App(QObject):
     @Slot(bool)
     def setStandbyPrinting(self, on):
         self.cfg.set("standby_printing", on)
+        self.changed.emit()
+
+    @Slot(bool)
+    @Slot(str)
+    def setWaveLevel(self, how):
+        self.cfg.set("wave_level", "progress" if how == "progress" else "height")
+        self.changed.emit()
+
+    @Slot(bool)
+    def setWaveZ(self, on):
+        self.cfg.set("wave_z", on)
         self.changed.emit()
 
     @Slot(bool)

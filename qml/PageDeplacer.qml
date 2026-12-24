@@ -24,7 +24,7 @@ Item {
             Item { width: pad.k; height: pad.kh }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "chevron-up"; label: "Y+"; size: 16; enabled: v.has("y"); onClicked: pr.move("Y", v.step) }
             Item { width: pad.k; height: pad.kh }
-            Btn { width: pad.k; height: pad.kh; vertical: true; icon: "arrow-up"; label: "Z+"; size: 16; enabled: v.has("z"); onClicked: pr.move("Z", v.step > 25 ? 25 : v.step) }
+            Btn { width: pad.k; height: pad.kh; vertical: true; icon: "arrow-up"; label: "Z+"; size: 16; enabled: v.has("z"); onClicked: pr.move("Z", v.step) }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "chevron-left"; label: "X−"; size: 16; enabled: v.has("x"); onClicked: pr.move("X", -v.step) }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "home"; label: L.tr("All"); size: 16; kind: v.s.allHomed ? "normal" : "accent"; onClicked: pr.gcode("G28") }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "chevron-right"; label: "X+"; size: 16; enabled: v.has("x"); onClicked: pr.move("X", v.step) }
@@ -32,7 +32,7 @@ Item {
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "home-outline"; label: "X Y"; size: 16; onClicked: pr.gcode("G28 X Y") }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "chevron-down"; label: "Y−"; size: 16; enabled: v.has("y"); onClicked: pr.move("Y", -v.step) }
             Btn { width: pad.k; height: pad.kh; vertical: true; icon: "engine-off"; label: L.tr("Release"); size: 14; enabled: v.s.state !== "paused"; onClicked: pr.gcode("M84") }
-            Btn { width: pad.k; height: pad.kh; vertical: true; icon: "arrow-down"; label: "Z−"; size: 16; enabled: v.has("z"); onClicked: pr.move("Z", v.step > 25 ? -25 : -v.step) }
+            Btn { width: pad.k; height: pad.kh; vertical: true; icon: "arrow-down"; label: "Z−"; size: 16; enabled: v.has("z"); onClicked: pr.move("Z", -v.step) }
         }
         Choice {
             id: steps
@@ -41,7 +41,7 @@ Item {
             value: v.step; onPicked: function (x) { v.step = x }
         }
         Txt { id: cap; y: steps.y + steps.height + 2; width: pad.width; size: 15; color: app.theme.muted; visible: v.p
-              text: L.tr("Steps in millimetres, limited to 25 on Z") }
+              text: L.tr("Steps in millimetres, stopped at the end of travel") }
 
         Column {
             id: side

@@ -50,6 +50,8 @@ DEFAULTS = {
     "auto_update": True,            # mise à jour depuis GitHub, machine libre
     "standby_printing": True,       # veille permise aussi pendant une impression
     "standby_min": 10,              # écran de veille après N minutes (0 = jamais)
+    "wave_level": "height",         # niveau de la vague : "height" (Z / hauteur finale) ou "progress" (avancement du fichier)
+    "wave_z": True,                 # hauteur actuelle sous le numéro de couche
     "standby_stars": True,          # ciel étoilé autour de l'heure ; false : l'heure seule
     "night": {"enabled": True, "start": "23:00", "end": "08:00", "level": 0.4},
 }

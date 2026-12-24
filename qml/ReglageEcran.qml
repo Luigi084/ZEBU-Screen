@@ -35,6 +35,18 @@ Flickable {
         }
         Column {
             width: f.half; spacing: 6
+            Txt { text: L.tr("Print level shown by"); size: 18 }
+            Choice { width: parent.width; keyHeight: 60; size: 17; options: [{ label: L.tr("Height"), value: "height" }, { label: L.tr("Percentage"), value: "progress" }]
+                     value: app.waveLevel; onPicked: function (x) { app.setWaveLevel(x) } }
+        }
+        Column {
+            width: f.half; spacing: 6
+            Txt { text: L.tr("Height in the layer label"); size: 18 }
+            Choice { width: parent.width; keyHeight: 60; size: 17; options: [{ label: L.tr("Shown"), value: true }, { label: L.tr("Hidden"), value: false }]
+                     value: app.waveZ; onPicked: function (x) { app.setWaveZ(x) } }
+        }
+        Column {
+            width: f.half; spacing: 6
             Txt { text: L.tr("Night mode, %1 to %2", app.nightStart, app.nightEnd); size: 18 }
             Choice { width: parent.width; keyHeight: 60; size: 17; options: [{ label: L.tr("Automatic"), value: true }, { label: L.tr("Never"), value: false }]
                      value: app.nightEnabled; onPicked: function (x) { app.setNight(x) } }

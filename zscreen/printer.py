@@ -742,6 +742,15 @@ class Printer(QObject):
 
     @Slot(str, float)
     def move(self, axis, dist):
+        """Déplacement relatif, ramené à la course de la machine : Klipper refuserait sinon tout le mouvement."""
+        th, i = self._raw.get("toolhead") or {}, "XYZ".index(axis)
+        lo, hi, pos = th.get("axis_minimum"), th.get("axis_maximum"), th.get("position")
+        if axis.lower() in (th.get("homed_axes") or "") and lo and hi and pos:
+            room = (hi[i] - pos[i]) if dist > 0 else (lo[i] - pos[i])
+            if abs(room) < 0.01:
+                self.toast.emit(tr("End of travel reached."), "info")
+                return
+            dist = round(min(dist, room) if dist > 0 else max(dist, room), 3)
         f = self.cfg["move_speed_z" if axis == "Z" else "move_speed"] * 60
         self._relative(f"G91\nG1 {axis}{dist:g} F{f:g}")
 

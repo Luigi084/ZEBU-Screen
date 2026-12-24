@@ -58,7 +58,6 @@
  "Printing. Pause to move the head or the filament.": "Impression en cours. Mettez en pause pour déplacer la tête ou le filament.",
  "All": "Tout",
  "Release": "Libérer",
- "Steps in millimetres, limited to 25 on Z": "Pas en millimètres, limité à 25 en Z",
  "Filament (mm)": "Filament (mm)",
  "Extrude": "Extruder",
  "Retract": "Rétracter",
@@ -233,5 +232,13 @@
  "Stop fan": "Arrêt",
  "Temperatures": "Températures",
  "Fans": "Ventilateurs",
- "Temperature settling": "Stabilisation de la température"
+ "Temperature settling": "Stabilisation de la température",
+ "End of travel reached.": "Fin de course atteinte.",
+ "Steps in millimetres, stopped at the end of travel": "Pas en millimètres, arrêtés en fin de course",
+ "Print level shown by": "Niveau de la pièce selon",
+ "Height": "Hauteur",
+ "Percentage": "Pourcentage",
+ "Height in the layer label": "Hauteur sous le n° de couche",
+ "Shown": "Affichée",
+ "Hidden": "Masquée"
 }

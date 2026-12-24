@@ -29,7 +29,9 @@ Item {
         width: v.side - x
         y: !v.p && !v.wide && v.filmed ? film.height + 12 : 0
         height: v.p ? Math.min(v.height - info.height - 12, v.width * 1.15) : v.height - y
-        source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0; zNow: v.s.active ? v.s.z || 0 : 0
+        source: pr.thumb; progress: v.s.progress || 0; layerNo: v.s.layer || 0; layers: v.s.layers || 0; zNow: v.s.active && app.waveZ ? v.s.z || 0 : 0
+        // hauteur : Z réel pendant l'impression (en pause la buse peut être relevée : on garde les couches)
+        fill: app.waveLevel === "progress" ? v.s.progress || 0 : v.s.state === "printing" && v.s.zmax > 0 ? (v.s.z || 0) / v.s.zmax : -1
         live: v.s.state !== "complete"
         flowing: v.s.state === "printing" && !ui.asleep && !ui.camera; zoom: ui.u
     }

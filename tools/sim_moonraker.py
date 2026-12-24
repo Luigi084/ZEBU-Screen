@@ -165,7 +165,7 @@ class Sim:
             "virtual_sdcard": {"progress": self.prog, "file_position": int(1000 + self.prog * 8998000)},
             "gcode_move": {"speed_factor": self.speed, "extrude_factor": self.flow, "homing_origin": [0, 0, self.z, 0],
                            "gcode_position": self.pos[:2] + [round(0.2 + int(self.prog * 620) * 0.2, 2) if self.file and self.state in ("printing", "paused") else self.pos[2]] + [0]},
-            "toolhead": {"homed_axes": self.homed}, "fan": {"speed": self.fan}, "idle_timeout": {"state": "Ready"},
+            "toolhead": {"homed_axes": self.homed, "position": self.pos + [0.0], "axis_minimum": [0.0, 0.0, 0.0, 0.0], "axis_maximum": [205.0, 190.0, 180.0, 0.0]}, "fan": {"speed": self.fan}, "idle_timeout": {"state": "Ready"},
             "configfile": {"save_config_pending": self.pending},
             "bed_mesh": {"profile_name": "", "mesh_min": [0, 0], "mesh_max": [0, 0], "probed_matrix": [[]], "mesh_matrix": [[]],
                          "profiles": {k: {} for k in self.profiles}},

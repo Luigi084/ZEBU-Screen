@@ -7,13 +7,14 @@ Item {
     property real progress: 0
     property int layerNo: 0
     property int layers: 0
+    property real fill: -1                  // niveau imposé de 0 à 1 ; -1 : selon les couches
     property real zNow: 0                   // hauteur de la buse, sous le numéro de couche (0 : rien)
     property string source
     property bool live: true
     property bool flowing: false            // la surface ondule (impression en cours, écran allumé)
     property real zoom: 1                   // échelle de l'interface, pour un tracé net
     readonly property real swell: 4         // hauteur des vagues
-    readonly property real f: layers > 0 ? Math.min(1, layerNo / layers) : progress
+    readonly property real f: fill >= 0 ? Math.min(1, fill) : layers > 0 ? Math.min(1, layerNo / layers) : progress
 
     Item {
         id: part
