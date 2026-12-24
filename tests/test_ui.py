@@ -117,8 +117,14 @@ try:
     check("macro PEI dans Déplacer : confirmation si elle n'en demande pas", "CHANGER_PEI" not in rpc("sim.history"))
     shot(v, f"pei_{rot}")
     tap(v, "Retour")
-    tap(v, "Y−", wait=300)
+    said = []
+    pr.toast.connect(lambda t, _k: said.append(t))
+    tap(v, "Y−", wait=0)                         # deux appuis rapides : le second part avant le retour de Klipper
     tap(v, "Y−", wait=700)
+    check("appuis rapides : arrêt en fin de course, rien de refusé",
+          abs(st()["pos"][1]) < 0.01 and not any(e["err"] for e in pr.log) and bool(said))
+    pr.gcode("G90\nG1 Y-5")
+    QTest.qWait(700)
     check("hors course : refusé et signalé", pr.log[-1]["err"] and "out of range" in pr.log[-1]["t"])
     shot(v, f"erreur_{rot}")
 

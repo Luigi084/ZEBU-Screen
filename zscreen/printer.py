@@ -746,11 +746,15 @@ class Printer(QObject):
         th, i = self._raw.get("toolhead") or {}, "XYZ".index(axis)
         lo, hi, pos = th.get("axis_minimum"), th.get("axis_maximum"), th.get("position")
         if axis.lower() in (th.get("homed_axes") or "") and lo and hi and pos:
-            room = (hi[i] - pos[i]) if dist > 0 else (lo[i] - pos[i])
+            # appuis rapides : Klipper n'a pas encore renvoyé la position du mouvement précédent
+            aim = getattr(self, "_aim", {}).get(axis)
+            here = aim[0] if aim and abs(aim[1] - pos[i]) < 1e-6 else pos[i]
+            room = (hi[i] - here) if dist > 0 else (lo[i] - here)
             if abs(room) < 0.01:
                 self.toast.emit(tr("End of travel reached."), "info")
                 return
             dist = round(min(dist, room) if dist > 0 else max(dist, room), 3)
+            self._aim = dict(getattr(self, "_aim", {}), **{axis: (here + dist, pos[i])})
         f = self.cfg["move_speed_z" if axis == "Z" else "move_speed"] * 60
         self._relative(f"G91\nG1 {axis}{dist:g} F{f:g}")
 

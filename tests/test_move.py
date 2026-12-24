@@ -41,8 +41,6 @@ def walk(it):
 def tap(label, prop="label", wait=700, n=-1):
     hits = [c for c in walk(v.rootObject()) if c.property(prop) == label and c.isEnabled() and c.width() > 0]
     assert hits, f"« {label} » introuvable"
-    if os.environ.get("DBG"):
-        print(label, [(c.mapToScene(QPointF(0, 0)).x(), c.mapToScene(QPointF(0, 0)).y(), c.width(), c.height()) for c in hits])
     p = hits[n].mapToScene(QPointF(hits[n].width() / 2, hits[n].height() / 2))
     QTest.mouseClick(v, LEFT, NOMOD, QPoint(int(p.x()), int(p.y())))
     QTest.qWait(wait)
